@@ -1,0 +1,195 @@
+schema-version = "1.10.0"
+
+
+## Install Packages --------------------------------------------------
+##  $ flox install gum  <- puts a package in [install] section below
+##  $ flox search gum   <- search for a package
+##  $ flox show gum     <- show all versions of a package
+## -------------------------------------------------------------------
+[install]
+nodejs.pkg-path = "nodejs"
+composer.pkg-path = "php84Packages.composer"
+php84.pkg-path = "php84"
+postgresql_17.pkg-path = "postgresql_17"
+flox-mcp-server.pkg-path = "flox/flox-mcp-server"
+flox-mcp-server.pkg-group = "flox-mcp-server"
+pdo.pkg-path = "php84Extensions.pdo"
+openssl.pkg-path = "php84Extensions.openssl"
+dom.pkg-path = "php84Extensions.dom"
+session.pkg-path = "php84Extensions.session"
+tokenizer.pkg-path = "php84Extensions.tokenizer"
+filter.pkg-path = "php84Extensions.filter"
+curl.pkg-path = "php84Extensions.curl"
+mbstring.pkg-path = "php84Extensions.mbstring"
+ctype.pkg-path = "php84Extensions.ctype"
+fileinfo.pkg-path = "php84Extensions.fileinfo"
+pdo_pgsql.pkg-path = "php84Extensions.pdo_pgsql"
+bcmath.pkg-path = "php84Extensions.bcmath"
+intl.pkg-path = "php84Extensions.intl"
+simplexml.pkg-path = "php84Extensions.simplexml"
+xmlreader.pkg-path = "php84Extensions.xmlreader"
+xmlwriter.pkg-path = "php84Extensions.xmlwriter"
+iconv.pkg-path = "php84Extensions.iconv"
+zip.pkg-path = "php84Extensions.zip"
+zlib.pkg-path = "php84Extensions.zlib"
+sockets.pkg-path = "php84Extensions.sockets"
+exif.pkg-path = "php84Extensions.exif"
+caddy.pkg-path = "caddy"
+
+
+## Environment Variables ---------------------------------------------
+##  ... available for use in the activated environment
+##      as well as [hook], [profile] scripts and [services] below.
+## -------------------------------------------------------------------
+[vars]
+PGDATA = "$FLOX_ENV_CACHE/postgres/data"
+PGHOST = "localhost"
+PGPORT = "5432"
+PGUSER = "postgres"
+PGDATABASE = "childcare_crm"
+DB_CONNECTION = "pgsql"
+DB_HOST = "localhost"
+DB_PORT = "5432"
+DB_DATABASE = "childcare_crm"
+DB_USERNAME = "postgres"
+DB_PASSWORD = ""
+PHP_MEMORY_LIMIT = "512M"
+APP_ROOT = "$FLOX_ENV_PROJECT"
+
+
+## Activation Hook ---------------------------------------------------
+##  ... run by _bash_ shell when you run 'flox activate'.
+## -------------------------------------------------------------------
+[hook]
+on-activate = """
+  # Initialize PostgreSQL data directory if needed
+  if [ ! -d "$FLOX_ENV_CACHE/postgres/data" ]; then
+    mkdir -p "$FLOX_ENV_CACHE/postgres"
+    initdb -D "$FLOX_ENV_CACHE/postgres/data" --username=postgres --auth=trust --locale=C
+  fi
+
+  # Create the application database if it doesn't exist
+  if command -v createdb > /dev/null 2>&1; then
+    createdb -h localhost -p 5432 -U postgres childcare_crm 2>/dev/null || true
+  fi
+
+  # Configure PHP
+  PHP_INI_SCAN_DIR="$FLOX_ENV_CACHE/php/conf.d"
+  mkdir -p "$PHP_INI_SCAN_DIR"
+  echo "memory_limit = $PHP_MEMORY_LIMIT" > "$PHP_INI_SCAN_DIR/memory.ini"
+
+  # Load PHP extensions from Flox environment
+  EXT_DIR="$FLOX_ENV/lib/php/extensions"
+  if [ -d "$EXT_DIR" ]; then
+    EXT_INI="$PHP_INI_SCAN_DIR/extensions.ini"
+    : > "$EXT_INI"
+    for so in "$EXT_DIR"/*.so; do
+      [ -f "$so" ] && echo "extension=$so" >> "$EXT_INI"
+    done
+  fi
+
+  export PHP_INI_SCAN_DIR
+
+  # Configure PHP-FPM
+  FPM_DIR="$FLOX_ENV_CACHE/php-fpm"
+  mkdir -p "$FPM_DIR"
+  cat > "$FPM_DIR/php-fpm.conf" <<FPMEOF
+[global]
+pid = $FPM_DIR/php-fpm.pid
+error_log = $FPM_DIR/php-fpm.log
+daemonize = no
+
+[www]
+listen = $FPM_DIR/php-fpm.sock
+listen.mode = 0666
+pm = dynamic
+pm.max_children = 5
+pm.start_servers = 2
+pm.min_spare_servers = 1
+pm.max_spare_servers = 3
+clear_env = no
+FPMEOF
+
+  # Configure Caddy
+  mkdir -p "$FLOX_ENV_CACHE/caddy"
+
+  # Install nodejs dependencies
+  npm install
+  composer install
+"""
+
+
+## Profile script ----------------------------------------------------
+## ... sourced by _your shell_ when you run 'flox activate'.
+## -------------------------------------------------------------------
+[profile]
+# common = '''
+#   gum style \
+#   --foreground 212 --border-foreground 212 --border double \
+#   --align center --width 50 --margin "1 2" --padding "2 4" \
+#     $INTRO_MESSAGE
+# '''
+## Shell-specific customizations such as setting aliases go here:
+# bash = ...
+# zsh  = ...
+# fish = ...
+
+
+## Services ---------------------------------------------------------
+##  $ flox services start             <- Starts all services
+##  $ flox services status            <- Status of running services
+##  $ flox activate --start-services  <- Activates & starts all
+## ------------------------------------------------------------------
+[services]
+postgres.command = """
+  exec postgres -D "$FLOX_ENV_CACHE/postgres/data" \
+    -k "$FLOX_ENV_CACHE/postgres" \
+    -h localhost \
+    -p 5432
+"""
+postgres.is-daemon = true
+postgres.shutdown.command = "pg_ctl stop -D \"$FLOX_ENV_CACHE/postgres/data\" -m fast"
+
+php-fpm.command = """
+  exec php-fpm \
+    --nodaemonize \
+    --fpm-config "$FLOX_ENV_CACHE/php-fpm/php-fpm.conf" \
+    -c "$FLOX_ENV_CACHE/php/conf.d"
+"""
+
+caddy.command = """
+  exec caddy run \
+    --config "$FLOX_ENV_PROJECT/Caddyfile" \
+    --adapter caddyfile
+"""
+
+
+## Include ----------------------------------------------------------
+## ... environments to create a composed environment
+## ------------------------------------------------------------------
+[include]
+# environments = [
+#     { dir = "../common" }
+# ]
+
+
+## Build and publish your own packages ------------------------------
+##  $ flox build
+##  $ flox publish
+## ------------------------------------------------------------------
+[build]
+# [build.myproject]
+# description = "The coolest project ever"
+# version = "0.0.1"
+# command = """
+#   mkdir -p $out/bin
+#   cargo build --release
+#   cp target/release/myproject $out/bin/myproject
+# """
+
+
+## Other Environment Options -----------------------------------------
+[options]
+systems = ["aarch64-darwin", "aarch64-linux", "x86_64-linux"]
+# Uncomment to disable CUDA detection.
+# cuda-detection = false

@@ -1,0 +1,18 @@
+{
+	http_port 8083
+	auto_https off
+	admin off
+}
+
+:8083 {
+	root * {$APP_ROOT}/public
+	encode gzip
+	php_fastcgi unix/{$FLOX_ENV_CACHE}/php-fpm/php-fpm.sock
+	file_server
+}
+
+
+# Set the below in your system Caddyfile
+# carnivals.test, *.carnivals.test {
+#     reverse_proxy 127.0.0.1:8083
+# }
