@@ -46,13 +46,6 @@ PGDATA = "$FLOX_ENV_CACHE/postgres/data"
 PGHOST = "localhost"
 PGPORT = "5432"
 PGUSER = "postgres"
-PGDATABASE = "childcare_crm"
-DB_CONNECTION = "pgsql"
-DB_HOST = "localhost"
-DB_PORT = "5432"
-DB_DATABASE = "childcare_crm"
-DB_USERNAME = "postgres"
-DB_PASSWORD = ""
 PHP_MEMORY_LIMIT = "512M"
 APP_ROOT = "$FLOX_ENV_PROJECT"
 
@@ -62,6 +55,13 @@ APP_ROOT = "$FLOX_ENV_PROJECT"
 ## -------------------------------------------------------------------
 [hook]
 on-activate = """
+  # Source .env so DB_* vars are available
+  if [ -f "$FLOX_ENV_PROJECT/.env" ]; then
+    set -a
+    . "$FLOX_ENV_PROJECT/.env"
+    set +a
+  fi
+
   # Initialize PostgreSQL data directory if needed
   if [ ! -d "$FLOX_ENV_CACHE/postgres/data" ]; then
     mkdir -p "$FLOX_ENV_CACHE/postgres"
@@ -69,8 +69,8 @@ on-activate = """
   fi
 
   # Create the application database if it doesn't exist
-  if command -v createdb > /dev/null 2>&1; then
-    createdb -h localhost -p 5432 -U postgres childcare_crm 2>/dev/null || true
+  if [ "$DB_CONNECTION" = "pgsql" ] && [ -n "$DB_DATABASE" ] && command -v createdb > /dev/null 2>&1; then
+    createdb -h localhost -p 5432 -U postgres "$DB_DATABASE" 2>/dev/null || true
   fi
 
   # Configure PHP
@@ -123,16 +123,20 @@ FPMEOF
 ## ... sourced by _your shell_ when you run 'flox activate'.
 ## -------------------------------------------------------------------
 [profile]
-# common = '''
-#   gum style \
-#   --foreground 212 --border-foreground 212 --border double \
-#   --align center --width 50 --margin "1 2" --padding "2 4" \
-#     $INTRO_MESSAGE
-# '''
-## Shell-specific customizations such as setting aliases go here:
-# bash = ...
-# zsh  = ...
-# fish = ...
+common = """
+  # Export DB_* vars from .env into the shell
+  if [ -f "$FLOX_ENV_PROJECT/.env" ]; then
+    while IFS= read -r line; do
+      export "$line"
+    done <<EOT
+$(grep '^DB_[A-Z_]*=' "$FLOX_ENV_PROJECT/.env")
+EOT
+    # Derive PGDATABASE so psql/pg_dump work without -d flags
+    if [ -n "$DB_DATABASE" ]; then
+      export PGDATABASE="$DB_DATABASE"
+    fi
+  fi
+"""
 
 
 ## Services ---------------------------------------------------------

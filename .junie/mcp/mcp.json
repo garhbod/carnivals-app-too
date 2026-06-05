@@ -1,11 +1,16 @@
 {
     "mcpServers": {
+        "flox": {
+            "command": "flox-mcp",
+            "args": []
+        },
+        "backlog": {
+            "command": "backlog",
+            "args": ["mcp", "start"]
+        },
         "laravel-boost": {
             "command": "/nix/store/b2kk92d6n5360ba1ra1p14672jx3lzbj-php-with-extensions-8.4.21/bin/php",
-            "args": [
-                "/home/ai/repos/carnival-app-too/artisan",
-                "boost:mcp"
-            ]
+            "args": ["/home/ai/repos/carnival-app-too/artisan", "boost:mcp"]
         }
     }
 }

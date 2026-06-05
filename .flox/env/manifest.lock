@@ -88,23 +88,18 @@
     },
     "vars": {
       "APP_ROOT": "$FLOX_ENV_PROJECT",
-      "DB_CONNECTION": "pgsql",
-      "DB_DATABASE": "childcare_crm",
-      "DB_HOST": "localhost",
-      "DB_PASSWORD": "",
-      "DB_PORT": "5432",
-      "DB_USERNAME": "postgres",
       "PGDATA": "$FLOX_ENV_CACHE/postgres/data",
-      "PGDATABASE": "childcare_crm",
       "PGHOST": "localhost",
       "PGPORT": "5432",
       "PGUSER": "postgres",
       "PHP_MEMORY_LIMIT": "512M"
     },
     "hook": {
-      "on-activate": "  # Initialize PostgreSQL data directory if needed\n  if [ ! -d \"$FLOX_ENV_CACHE/postgres/data\" ]; then\n    mkdir -p \"$FLOX_ENV_CACHE/postgres\"\n    initdb -D \"$FLOX_ENV_CACHE/postgres/data\" --username=postgres --auth=trust --locale=C\n  fi\n\n  # Create the application database if it doesn't exist\n  if command -v createdb > /dev/null 2>&1; then\n    createdb -h localhost -p 5432 -U postgres childcare_crm 2>/dev/null || true\n  fi\n\n  # Configure PHP\n  PHP_INI_SCAN_DIR=\"$FLOX_ENV_CACHE/php/conf.d\"\n  mkdir -p \"$PHP_INI_SCAN_DIR\"\n  echo \"memory_limit = $PHP_MEMORY_LIMIT\" > \"$PHP_INI_SCAN_DIR/memory.ini\"\n\n  # Load PHP extensions from Flox environment\n  EXT_DIR=\"$FLOX_ENV/lib/php/extensions\"\n  if [ -d \"$EXT_DIR\" ]; then\n    EXT_INI=\"$PHP_INI_SCAN_DIR/extensions.ini\"\n    : > \"$EXT_INI\"\n    for so in \"$EXT_DIR\"/*.so; do\n      [ -f \"$so\" ] && echo \"extension=$so\" >> \"$EXT_INI\"\n    done\n  fi\n\n  export PHP_INI_SCAN_DIR\n\n  # Configure PHP-FPM\n  FPM_DIR=\"$FLOX_ENV_CACHE/php-fpm\"\n  mkdir -p \"$FPM_DIR\"\n  cat > \"$FPM_DIR/php-fpm.conf\" <<FPMEOF\n[global]\npid = $FPM_DIR/php-fpm.pid\nerror_log = $FPM_DIR/php-fpm.log\ndaemonize = no\n\n[www]\nlisten = $FPM_DIR/php-fpm.sock\nlisten.mode = 0666\npm = dynamic\npm.max_children = 5\npm.start_servers = 2\npm.min_spare_servers = 1\npm.max_spare_servers = 3\nclear_env = no\nFPMEOF\n\n  # Configure Caddy\n  mkdir -p \"$FLOX_ENV_CACHE/caddy\"\n\n  # Install nodejs dependencies\n  npm install\n  composer install\n"
+      "on-activate": "  # Source .env so DB_* vars are available\n  if [ -f \"$FLOX_ENV_PROJECT/.env\" ]; then\n    set -a\n    . \"$FLOX_ENV_PROJECT/.env\"\n    set +a\n  fi\n\n  # Initialize PostgreSQL data directory if needed\n  if [ ! -d \"$FLOX_ENV_CACHE/postgres/data\" ]; then\n    mkdir -p \"$FLOX_ENV_CACHE/postgres\"\n    initdb -D \"$FLOX_ENV_CACHE/postgres/data\" --username=postgres --auth=trust --locale=C\n  fi\n\n  # Create the application database if it doesn't exist\n  if [ \"$DB_CONNECTION\" = \"pgsql\" ] && [ -n \"$DB_DATABASE\" ] && command -v createdb > /dev/null 2>&1; then\n    createdb -h localhost -p 5432 -U postgres \"$DB_DATABASE\" 2>/dev/null || true\n  fi\n\n  # Configure PHP\n  PHP_INI_SCAN_DIR=\"$FLOX_ENV_CACHE/php/conf.d\"\n  mkdir -p \"$PHP_INI_SCAN_DIR\"\n  echo \"memory_limit = $PHP_MEMORY_LIMIT\" > \"$PHP_INI_SCAN_DIR/memory.ini\"\n\n  # Load PHP extensions from Flox environment\n  EXT_DIR=\"$FLOX_ENV/lib/php/extensions\"\n  if [ -d \"$EXT_DIR\" ]; then\n    EXT_INI=\"$PHP_INI_SCAN_DIR/extensions.ini\"\n    : > \"$EXT_INI\"\n    for so in \"$EXT_DIR\"/*.so; do\n      [ -f \"$so\" ] && echo \"extension=$so\" >> \"$EXT_INI\"\n    done\n  fi\n\n  export PHP_INI_SCAN_DIR\n\n  # Configure PHP-FPM\n  FPM_DIR=\"$FLOX_ENV_CACHE/php-fpm\"\n  mkdir -p \"$FPM_DIR\"\n  cat > \"$FPM_DIR/php-fpm.conf\" <<FPMEOF\n[global]\npid = $FPM_DIR/php-fpm.pid\nerror_log = $FPM_DIR/php-fpm.log\ndaemonize = no\n\n[www]\nlisten = $FPM_DIR/php-fpm.sock\nlisten.mode = 0666\npm = dynamic\npm.max_children = 5\npm.start_servers = 2\npm.min_spare_servers = 1\npm.max_spare_servers = 3\nclear_env = no\nFPMEOF\n\n  # Configure Caddy\n  mkdir -p \"$FLOX_ENV_CACHE/caddy\"\n\n  # Install nodejs dependencies\n  npm install\n  composer install\n"
     },
-    "profile": {},
+    "profile": {
+      "common": "  # Export DB_* vars from .env into the shell\n  if [ -f \"$FLOX_ENV_PROJECT/.env\" ]; then\n    while IFS= read -r line; do\n      export \"$line\"\n    done <<EOT\n$(grep '^DB_[A-Z_]*=' \"$FLOX_ENV_PROJECT/.env\")\nEOT\n    # Derive PGDATABASE so psql/pg_dump work without -d flags\n    if [ -n \"$DB_DATABASE\" ]; then\n      export PGDATABASE=\"$DB_DATABASE\"\n    fi\n  fi\n"
+    },
     "options": {
       "systems": [
         "aarch64-darwin",

@@ -4,6 +4,10 @@
             "command": "php",
             "args": ["artisan", "boost:mcp"]
         },
+        "flox": {
+            "command": "flox-mcp",
+            "args": []
+        },
         "backlog": {
             "command": "backlog",
             "args": ["mcp", "start"]
