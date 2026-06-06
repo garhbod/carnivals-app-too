@@ -95,15 +95,11 @@
       "PHP_MEMORY_LIMIT": "512M"
     },
     "hook": {
-      "on-activate": "  # Source .env so DB_* vars are available\n  if [ -f \"$FLOX_ENV_PROJECT/.env\" ]; then\n    set -a\n    . \"$FLOX_ENV_PROJECT/.env\"\n    set +a\n  fi\n\n  # Initialize PostgreSQL data directory if needed\n  if [ ! -d \"$FLOX_ENV_CACHE/postgres/data\" ]; then\n    mkdir -p \"$FLOX_ENV_CACHE/postgres\"\n    initdb -D \"$FLOX_ENV_CACHE/postgres/data\" --username=postgres --auth=trust --locale=C\n  fi\n\n  # Create the application database if it doesn't exist\n  if [ \"$DB_CONNECTION\" = \"pgsql\" ] && [ -n \"$DB_DATABASE\" ] && command -v createdb > /dev/null 2>&1; then\n    createdb -h localhost -p 5432 -U postgres \"$DB_DATABASE\" 2>/dev/null || true\n  fi\n\n  # Configure PHP\n  PHP_INI_SCAN_DIR=\"$FLOX_ENV_CACHE/php/conf.d\"\n  mkdir -p \"$PHP_INI_SCAN_DIR\"\n  echo \"memory_limit = $PHP_MEMORY_LIMIT\" > \"$PHP_INI_SCAN_DIR/memory.ini\"\n\n  # Load PHP extensions from Flox environment\n  EXT_DIR=\"$FLOX_ENV/lib/php/extensions\"\n  if [ -d \"$EXT_DIR\" ]; then\n    EXT_INI=\"$PHP_INI_SCAN_DIR/extensions.ini\"\n    : > \"$EXT_INI\"\n    for so in \"$EXT_DIR\"/*.so; do\n      [ -f \"$so\" ] && echo \"extension=$so\" >> \"$EXT_INI\"\n    done\n  fi\n\n  export PHP_INI_SCAN_DIR\n\n  # Configure PHP-FPM\n  FPM_DIR=\"$FLOX_ENV_CACHE/php-fpm\"\n  mkdir -p \"$FPM_DIR\"\n  cat > \"$FPM_DIR/php-fpm.conf\" <<FPMEOF\n[global]\npid = $FPM_DIR/php-fpm.pid\nerror_log = $FPM_DIR/php-fpm.log\ndaemonize = no\n\n[www]\nlisten = $FPM_DIR/php-fpm.sock\nlisten.mode = 0666\npm = dynamic\npm.max_children = 5\npm.start_servers = 2\npm.min_spare_servers = 1\npm.max_spare_servers = 3\nclear_env = no\nFPMEOF\n\n  # Configure Caddy\n  mkdir -p \"$FLOX_ENV_CACHE/caddy\"\n\n  # Install nodejs dependencies\n  npm install\n  composer install\n"
-    },
-    "profile": {
-      "common": "  # Export DB_* vars from .env into the shell\n  if [ -f \"$FLOX_ENV_PROJECT/.env\" ]; then\n    while IFS= read -r line; do\n      export \"$line\"\n    done <<EOT\n$(grep '^DB_[A-Z_]*=' \"$FLOX_ENV_PROJECT/.env\")\nEOT\n    # Derive PGDATABASE so psql/pg_dump work without -d flags\n    if [ -n \"$DB_DATABASE\" ]; then\n      export PGDATABASE=\"$DB_DATABASE\"\n    fi\n  fi\n"
+      "on-activate": "  # Source .env so DB_* vars are available\n  if [ -f \"$FLOX_ENV_PROJECT/.env\" ]; then\n    set -a\n    . \"$FLOX_ENV_PROJECT/.env\"\n    set +a\n  fi\n\n  # Export PGDATABASE so psql/pg_dump work without -d flags\n  if [ -n \"$DB_DATABASE\" ]; then\n    export PGDATABASE=\"$DB_DATABASE\"\n  fi\n\n  # Initialize PostgreSQL data directory if needed\n  if [ ! -d \"$FLOX_ENV_CACHE/postgres/data\" ]; then\n    mkdir -p \"$FLOX_ENV_CACHE/postgres\"\n    initdb -D \"$FLOX_ENV_CACHE/postgres/data\" --username=postgres --auth=trust --locale=C\n  fi\n\n  # Create the application database if it doesn't exist\n  if [ \"$DB_CONNECTION\" = \"pgsql\" ] && [ -n \"$DB_DATABASE\" ] && command -v createdb > /dev/null 2>&1; then\n    createdb -h localhost -p 5432 -U postgres \"$DB_DATABASE\" 2>/dev/null || true\n  fi\n\n  # Configure PHP\n  PHP_INI_SCAN_DIR=\"$FLOX_ENV_CACHE/php/conf.d\"\n  mkdir -p \"$PHP_INI_SCAN_DIR\"\n  echo \"memory_limit = $PHP_MEMORY_LIMIT\" > \"$PHP_INI_SCAN_DIR/memory.ini\"\n\n  # Load PHP extensions from Flox environment\n  EXT_DIR=\"$FLOX_ENV/lib/php/extensions\"\n  if [ -d \"$EXT_DIR\" ]; then\n    EXT_INI=\"$PHP_INI_SCAN_DIR/extensions.ini\"\n    : > \"$EXT_INI\"\n    for so in \"$EXT_DIR\"/*.so; do\n      [ -f \"$so\" ] && echo \"extension=$so\" >> \"$EXT_INI\"\n    done\n  fi\n\n  export PHP_INI_SCAN_DIR\n\n  # Configure PHP-FPM\n  FPM_DIR=\"$FLOX_ENV_CACHE/php-fpm\"\n  mkdir -p \"$FPM_DIR\"\n  cat > \"$FPM_DIR/php-fpm.conf\" <<FPMEOF\n[global]\npid = $FPM_DIR/php-fpm.pid\nerror_log = $FPM_DIR/php-fpm.log\ndaemonize = no\n\n[www]\nlisten = $FPM_DIR/php-fpm.sock\nlisten.mode = 0666\npm = dynamic\npm.max_children = 5\npm.start_servers = 2\npm.min_spare_servers = 1\npm.max_spare_servers = 3\nclear_env = no\nFPMEOF\n\n  # Configure Caddy\n  mkdir -p \"$FLOX_ENV_CACHE/caddy\"\n\n  # Install nodejs dependencies\n  npm install\n  composer install\n"
     },
     "options": {
       "systems": [
         "aarch64-darwin",
-        "aarch64-linux",
         "x86_64-linux"
       ]
     },
@@ -151,36 +147,6 @@
         "out": "/nix/store/6ln8l75s9pi54xz1dlksya8rlq8cz230-flox-mcp-server-0.2.2"
       },
       "system": "aarch64-darwin",
-      "group": "flox-mcp-server",
-      "priority": 5
-    },
-    {
-      "attr_path": "flox-mcp-server",
-      "broken": false,
-      "derivation": "/nix/store/pdimfq1f3l2kmx2plr6xpas8abby5y2p-flox-mcp-server-0.2.2.drv",
-      "description": "MCP server for Flox package manager",
-      "install_id": "flox-mcp-server",
-      "license": "MIT",
-      "locked_url": "https://github.com/flox/mcp-server?rev=61f940167b7a1d245e314fb84668232ed7195f93",
-      "name": "flox-mcp-server-0.2.2",
-      "pname": "flox-mcp-server",
-      "rev": "61f940167b7a1d245e314fb84668232ed7195f93",
-      "rev_count": 30,
-      "rev_date": "2026-02-03T16:40:14Z",
-      "scrape_date": "2026-04-02T23:58:22.355077835Z",
-      "stabilities": [
-        "unstable"
-      ],
-      "unfree": false,
-      "version": "0.2.2",
-      "outputs_to_install": [
-        "out"
-      ],
-      "outputs": {
-        "dist": "/nix/store/6zjsiagcmx2qflf30kgcnfakipynghlk-flox-mcp-server-0.2.2-dist",
-        "out": "/nix/store/h4y7xqn88gyxd7vymv40y9jnf4l06p5i-flox-mcp-server-0.2.2"
-      },
-      "system": "aarch64-linux",
       "group": "flox-mcp-server",
       "priority": 5
     },
@@ -247,36 +213,6 @@
     {
       "attr_path": "php84Extensions.bcmath",
       "broken": false,
-      "derivation": "/nix/store/j6sxkz5yvjysvwni01f627s2px9lcch2-php-bcmath-8.4.19.drv",
-      "description": "PHP upstream extension: bcmath",
-      "install_id": "bcmath",
-      "license": "PHP-3.01",
-      "locked_url": "https://github.com/flox/nixpkgs?rev=6201e203d09599479a3b3450ed24fa81537ebc4e",
-      "name": "php-bcmath-8.4.19",
-      "pname": "bcmath",
-      "rev": "6201e203d09599479a3b3450ed24fa81537ebc4e",
-      "rev_count": 972949,
-      "rev_date": "2026-04-01T09:47:46Z",
-      "scrape_date": "2026-04-02T18:33:28.568013Z",
-      "stabilities": [
-        "unstable"
-      ],
-      "unfree": false,
-      "version": "8.4.19",
-      "outputs_to_install": [
-        "out"
-      ],
-      "outputs": {
-        "dev": "/nix/store/h6dq514nc5arbk1y4sc6d07b2j80cknc-php-bcmath-8.4.19-dev",
-        "out": "/nix/store/0vjhwdnxf9pyr3jsr0d3jhg2g5fd0a1g-php-bcmath-8.4.19"
-      },
-      "system": "aarch64-linux",
-      "group": "toplevel",
-      "priority": 5
-    },
-    {
-      "attr_path": "php84Extensions.bcmath",
-      "broken": false,
       "derivation": "/nix/store/hhaydpdvjb3y3rw6nrxq7svyfsfa1vxp-php-bcmath-8.4.19.drv",
       "description": "PHP upstream extension: bcmath",
       "install_id": "bcmath",
@@ -330,35 +266,6 @@
         "out": "/nix/store/6i9p8ildsnsdww9jr78n1hikcc8kq20n-caddy-2.11.2"
       },
       "system": "aarch64-darwin",
-      "group": "toplevel",
-      "priority": 5
-    },
-    {
-      "attr_path": "caddy",
-      "broken": false,
-      "derivation": "/nix/store/cp65kf696njs6bygi8yi5v4ija2a5fkw-caddy-2.11.2.drv",
-      "description": "Fast and extensible multi-platform HTTP/1-2-3 web server with automatic HTTPS",
-      "install_id": "caddy",
-      "license": "Apache-2.0",
-      "locked_url": "https://github.com/flox/nixpkgs?rev=6201e203d09599479a3b3450ed24fa81537ebc4e",
-      "name": "caddy-2.11.2",
-      "pname": "caddy",
-      "rev": "6201e203d09599479a3b3450ed24fa81537ebc4e",
-      "rev_count": 972949,
-      "rev_date": "2026-04-01T09:47:46Z",
-      "scrape_date": "2026-04-02T18:32:35.347687Z",
-      "stabilities": [
-        "unstable"
-      ],
-      "unfree": false,
-      "version": "2.11.2",
-      "outputs_to_install": [
-        "out"
-      ],
-      "outputs": {
-        "out": "/nix/store/lmrsawx5fp4y98xqx0blaasn6pjz3w6m-caddy-2.11.2"
-      },
-      "system": "aarch64-linux",
       "group": "toplevel",
       "priority": 5
     },
@@ -423,35 +330,6 @@
     {
       "attr_path": "php84Packages.composer",
       "broken": false,
-      "derivation": "/nix/store/hzsskabz8isvzck9885afwdqq8r3yq86-composer-2.9.5.drv",
-      "description": "Dependency Manager for PHP",
-      "install_id": "composer",
-      "license": "MIT",
-      "locked_url": "https://github.com/flox/nixpkgs?rev=6201e203d09599479a3b3450ed24fa81537ebc4e",
-      "name": "composer-2.9.5",
-      "pname": "composer",
-      "rev": "6201e203d09599479a3b3450ed24fa81537ebc4e",
-      "rev_count": 972949,
-      "rev_date": "2026-04-01T09:47:46Z",
-      "scrape_date": "2026-04-02T18:33:28.793933Z",
-      "stabilities": [
-        "unstable"
-      ],
-      "unfree": false,
-      "version": "2.9.5",
-      "outputs_to_install": [
-        "out"
-      ],
-      "outputs": {
-        "out": "/nix/store/fzqc777kpzcx3dwi7577f7m320rjgdqz-composer-2.9.5"
-      },
-      "system": "aarch64-linux",
-      "group": "toplevel",
-      "priority": 5
-    },
-    {
-      "attr_path": "php84Packages.composer",
-      "broken": false,
       "derivation": "/nix/store/msmq5ln7aigil1dd7550xm6agyk0ysi7-composer-2.9.5.drv",
       "description": "Dependency Manager for PHP",
       "install_id": "composer",
@@ -505,36 +383,6 @@
         "out": "/nix/store/v81hm9sjl5abqmg07cmnh3kjacbnjhjx-php-ctype-8.4.19"
       },
       "system": "aarch64-darwin",
-      "group": "toplevel",
-      "priority": 5
-    },
-    {
-      "attr_path": "php84Extensions.ctype",
-      "broken": false,
-      "derivation": "/nix/store/fg0gipjspn3vx641wm3hbsm0z431qhs5-php-ctype-8.4.19.drv",
-      "description": "PHP upstream extension: ctype",
-      "install_id": "ctype",
-      "license": "PHP-3.01",
-      "locked_url": "https://github.com/flox/nixpkgs?rev=6201e203d09599479a3b3450ed24fa81537ebc4e",
-      "name": "php-ctype-8.4.19",
-      "pname": "ctype",
-      "rev": "6201e203d09599479a3b3450ed24fa81537ebc4e",
-      "rev_count": 972949,
-      "rev_date": "2026-04-01T09:47:46Z",
-      "scrape_date": "2026-04-02T18:33:28.578471Z",
-      "stabilities": [
-        "unstable"
-      ],
-      "unfree": false,
-      "version": "8.4.19",
-      "outputs_to_install": [
-        "out"
-      ],
-      "outputs": {
-        "dev": "/nix/store/35dfnpmcaxhyh27wwgws9djayvxjn5ch-php-ctype-8.4.19-dev",
-        "out": "/nix/store/48i948x8fc6ify6xp1d5nzkap4hpynqi-php-ctype-8.4.19"
-      },
-      "system": "aarch64-linux",
       "group": "toplevel",
       "priority": 5
     },
@@ -601,36 +449,6 @@
     {
       "attr_path": "php84Extensions.curl",
       "broken": false,
-      "derivation": "/nix/store/pz8n0y3m7im2ja0ppcjpfvqvrpsvn6gd-php-curl-8.4.19.drv",
-      "description": "PHP upstream extension: curl",
-      "install_id": "curl",
-      "license": "PHP-3.01",
-      "locked_url": "https://github.com/flox/nixpkgs?rev=6201e203d09599479a3b3450ed24fa81537ebc4e",
-      "name": "php-curl-8.4.19",
-      "pname": "curl",
-      "rev": "6201e203d09599479a3b3450ed24fa81537ebc4e",
-      "rev_count": 972949,
-      "rev_date": "2026-04-01T09:47:46Z",
-      "scrape_date": "2026-04-02T18:33:28.580510Z",
-      "stabilities": [
-        "unstable"
-      ],
-      "unfree": false,
-      "version": "8.4.19",
-      "outputs_to_install": [
-        "out"
-      ],
-      "outputs": {
-        "dev": "/nix/store/5vif0pshh7nd1arxbn6ydf33j8lisacd-php-curl-8.4.19-dev",
-        "out": "/nix/store/32k6211f1czyvhwyl7i16nkvas9npbiq-php-curl-8.4.19"
-      },
-      "system": "aarch64-linux",
-      "group": "toplevel",
-      "priority": 5
-    },
-    {
-      "attr_path": "php84Extensions.curl",
-      "broken": false,
       "derivation": "/nix/store/484nn0z98b0hc84h3iw4s93idcz738lz-php-curl-8.4.19.drv",
       "description": "PHP upstream extension: curl",
       "install_id": "curl",
@@ -685,36 +503,6 @@
         "out": "/nix/store/axj149z773vwri1h3nn1ffdxi8l1s8pj-php-dom-8.4.19"
       },
       "system": "aarch64-darwin",
-      "group": "toplevel",
-      "priority": 5
-    },
-    {
-      "attr_path": "php84Extensions.dom",
-      "broken": false,
-      "derivation": "/nix/store/708mz6z2v5ks89fp4pqvxjp3cvbvg5bc-php-dom-8.4.19.drv",
-      "description": "PHP upstream extension: dom",
-      "install_id": "dom",
-      "license": "PHP-3.01",
-      "locked_url": "https://github.com/flox/nixpkgs?rev=6201e203d09599479a3b3450ed24fa81537ebc4e",
-      "name": "php-dom-8.4.19",
-      "pname": "dom",
-      "rev": "6201e203d09599479a3b3450ed24fa81537ebc4e",
-      "rev_count": 972949,
-      "rev_date": "2026-04-01T09:47:46Z",
-      "scrape_date": "2026-04-02T18:33:28.588672Z",
-      "stabilities": [
-        "unstable"
-      ],
-      "unfree": false,
-      "version": "8.4.19",
-      "outputs_to_install": [
-        "out"
-      ],
-      "outputs": {
-        "dev": "/nix/store/rfxyl0hxzyl3b7m462pxdwm2naxw30vs-php-dom-8.4.19-dev",
-        "out": "/nix/store/6yn421xni037y07s9jg10j7b8b382dr0-php-dom-8.4.19"
-      },
-      "system": "aarch64-linux",
       "group": "toplevel",
       "priority": 5
     },
@@ -781,36 +569,6 @@
     {
       "attr_path": "php84Extensions.exif",
       "broken": false,
-      "derivation": "/nix/store/j7jddkyms0anz4s6s6dj5x7ga61gf1zp-php-exif-8.4.19.drv",
-      "description": "PHP upstream extension: exif",
-      "install_id": "exif",
-      "license": "PHP-3.01",
-      "locked_url": "https://github.com/flox/nixpkgs?rev=6201e203d09599479a3b3450ed24fa81537ebc4e",
-      "name": "php-exif-8.4.19",
-      "pname": "exif",
-      "rev": "6201e203d09599479a3b3450ed24fa81537ebc4e",
-      "rev_count": 972949,
-      "rev_date": "2026-04-01T09:47:46Z",
-      "scrape_date": "2026-04-02T18:33:28.599241Z",
-      "stabilities": [
-        "unstable"
-      ],
-      "unfree": false,
-      "version": "8.4.19",
-      "outputs_to_install": [
-        "out"
-      ],
-      "outputs": {
-        "dev": "/nix/store/3j23mcmp294k2ck2v40lss6q0cp3z26z-php-exif-8.4.19-dev",
-        "out": "/nix/store/1rxnny84xajzhyps0xyw5v7mjmql1ljl-php-exif-8.4.19"
-      },
-      "system": "aarch64-linux",
-      "group": "toplevel",
-      "priority": 5
-    },
-    {
-      "attr_path": "php84Extensions.exif",
-      "broken": false,
       "derivation": "/nix/store/33ybb8n2j17vcghmhrzb3m1y7975jq61-php-exif-8.4.19.drv",
       "description": "PHP upstream extension: exif",
       "install_id": "exif",
@@ -865,36 +623,6 @@
         "out": "/nix/store/vbjhjxd4hn9iq1hs3yg4jybsbhrg2lm5-php-fileinfo-8.4.19"
       },
       "system": "aarch64-darwin",
-      "group": "toplevel",
-      "priority": 5
-    },
-    {
-      "attr_path": "php84Extensions.fileinfo",
-      "broken": false,
-      "derivation": "/nix/store/kcam50dcm9c95al7z1ah7gjr0yhpf1ak-php-fileinfo-8.4.19.drv",
-      "description": "PHP upstream extension: fileinfo",
-      "install_id": "fileinfo",
-      "license": "PHP-3.01",
-      "locked_url": "https://github.com/flox/nixpkgs?rev=6201e203d09599479a3b3450ed24fa81537ebc4e",
-      "name": "php-fileinfo-8.4.19",
-      "pname": "fileinfo",
-      "rev": "6201e203d09599479a3b3450ed24fa81537ebc4e",
-      "rev_count": 972949,
-      "rev_date": "2026-04-01T09:47:46Z",
-      "scrape_date": "2026-04-02T18:33:28.603313Z",
-      "stabilities": [
-        "unstable"
-      ],
-      "unfree": false,
-      "version": "8.4.19",
-      "outputs_to_install": [
-        "out"
-      ],
-      "outputs": {
-        "dev": "/nix/store/8p3m1lzn5y3fr10k9baxczwfvrp2kcsn-php-fileinfo-8.4.19-dev",
-        "out": "/nix/store/q7ksgaq5gsrd2rlfabmic151fg0cc2h4-php-fileinfo-8.4.19"
-      },
-      "system": "aarch64-linux",
       "group": "toplevel",
       "priority": 5
     },
@@ -961,36 +689,6 @@
     {
       "attr_path": "php84Extensions.filter",
       "broken": false,
-      "derivation": "/nix/store/x2nvwcq4428xdx81j5qv67zyrr24msh1-php-filter-8.4.19.drv",
-      "description": "PHP upstream extension: filter",
-      "install_id": "filter",
-      "license": "PHP-3.01",
-      "locked_url": "https://github.com/flox/nixpkgs?rev=6201e203d09599479a3b3450ed24fa81537ebc4e",
-      "name": "php-filter-8.4.19",
-      "pname": "filter",
-      "rev": "6201e203d09599479a3b3450ed24fa81537ebc4e",
-      "rev_count": 972949,
-      "rev_date": "2026-04-01T09:47:46Z",
-      "scrape_date": "2026-04-02T18:33:28.605347Z",
-      "stabilities": [
-        "unstable"
-      ],
-      "unfree": false,
-      "version": "8.4.19",
-      "outputs_to_install": [
-        "out"
-      ],
-      "outputs": {
-        "dev": "/nix/store/y752wjjv4yv16jqhkl30gcysh5q0rlvm-php-filter-8.4.19-dev",
-        "out": "/nix/store/rygfrl3xrqw52fbzw4dwca11913bwhn3-php-filter-8.4.19"
-      },
-      "system": "aarch64-linux",
-      "group": "toplevel",
-      "priority": 5
-    },
-    {
-      "attr_path": "php84Extensions.filter",
-      "broken": false,
       "derivation": "/nix/store/1nnnliwbc5wn78vvxb8kj3hrvc9p972g-php-filter-8.4.19.drv",
       "description": "PHP upstream extension: filter",
       "install_id": "filter",
@@ -1045,36 +743,6 @@
         "out": "/nix/store/5ghwfwbyh6mz8r484jjx4scgqzk3v4i0-php-iconv-8.4.19"
       },
       "system": "aarch64-darwin",
-      "group": "toplevel",
-      "priority": 5
-    },
-    {
-      "attr_path": "php84Extensions.iconv",
-      "broken": false,
-      "derivation": "/nix/store/5arn16ixz47zjqnkw0mnia8xfr4ynqqs-php-iconv-8.4.19.drv",
-      "description": "PHP upstream extension: iconv",
-      "install_id": "iconv",
-      "license": "PHP-3.01",
-      "locked_url": "https://github.com/flox/nixpkgs?rev=6201e203d09599479a3b3450ed24fa81537ebc4e",
-      "name": "php-iconv-8.4.19",
-      "pname": "iconv",
-      "rev": "6201e203d09599479a3b3450ed24fa81537ebc4e",
-      "rev_count": 972949,
-      "rev_date": "2026-04-01T09:47:46Z",
-      "scrape_date": "2026-04-02T18:33:28.619541Z",
-      "stabilities": [
-        "unstable"
-      ],
-      "unfree": false,
-      "version": "8.4.19",
-      "outputs_to_install": [
-        "out"
-      ],
-      "outputs": {
-        "dev": "/nix/store/v0z8a95mkmkxyhz1rrfb794li47crcj8-php-iconv-8.4.19-dev",
-        "out": "/nix/store/qj7932ac1zqnvz0sppzpblpy8001m9ik-php-iconv-8.4.19"
-      },
-      "system": "aarch64-linux",
       "group": "toplevel",
       "priority": 5
     },
@@ -1141,36 +809,6 @@
     {
       "attr_path": "php84Extensions.intl",
       "broken": false,
-      "derivation": "/nix/store/98fi4x41vmvwcv696ls2ripyi1jh5hj5-php-intl-8.4.19.drv",
-      "description": "PHP upstream extension: intl",
-      "install_id": "intl",
-      "license": "PHP-3.01",
-      "locked_url": "https://github.com/flox/nixpkgs?rev=6201e203d09599479a3b3450ed24fa81537ebc4e",
-      "name": "php-intl-8.4.19",
-      "pname": "intl",
-      "rev": "6201e203d09599479a3b3450ed24fa81537ebc4e",
-      "rev_count": 972949,
-      "rev_date": "2026-04-01T09:47:46Z",
-      "scrape_date": "2026-04-02T18:33:28.629861Z",
-      "stabilities": [
-        "unstable"
-      ],
-      "unfree": false,
-      "version": "8.4.19",
-      "outputs_to_install": [
-        "out"
-      ],
-      "outputs": {
-        "dev": "/nix/store/bw02vh6v0sa59hmp9slxrhznlrh3hk6b-php-intl-8.4.19-dev",
-        "out": "/nix/store/4nw852s35jqqsmjyyzjabvhpjklvbbjp-php-intl-8.4.19"
-      },
-      "system": "aarch64-linux",
-      "group": "toplevel",
-      "priority": 5
-    },
-    {
-      "attr_path": "php84Extensions.intl",
-      "broken": false,
       "derivation": "/nix/store/f2sqsbh0nkg3wj2rj0rirl23m84fz2r5-php-intl-8.4.19.drv",
       "description": "PHP upstream extension: intl",
       "install_id": "intl",
@@ -1225,36 +863,6 @@
         "out": "/nix/store/iv4g5rl1y8pd4dj7s8qkxk8lcbjmkrhf-php-mbstring-8.4.19"
       },
       "system": "aarch64-darwin",
-      "group": "toplevel",
-      "priority": 5
-    },
-    {
-      "attr_path": "php84Extensions.mbstring",
-      "broken": false,
-      "derivation": "/nix/store/dybjrxa4hrix6pzlb8gsxif9zagbf4iv-php-mbstring-8.4.19.drv",
-      "description": "PHP upstream extension: mbstring",
-      "install_id": "mbstring",
-      "license": "PHP-3.01",
-      "locked_url": "https://github.com/flox/nixpkgs?rev=6201e203d09599479a3b3450ed24fa81537ebc4e",
-      "name": "php-mbstring-8.4.19",
-      "pname": "mbstring",
-      "rev": "6201e203d09599479a3b3450ed24fa81537ebc4e",
-      "rev_count": 972949,
-      "rev_date": "2026-04-01T09:47:46Z",
-      "scrape_date": "2026-04-02T18:33:28.642074Z",
-      "stabilities": [
-        "unstable"
-      ],
-      "unfree": false,
-      "version": "8.4.19",
-      "outputs_to_install": [
-        "out"
-      ],
-      "outputs": {
-        "dev": "/nix/store/97250zmba5ccp9vbz98i5abxva757mzi-php-mbstring-8.4.19-dev",
-        "out": "/nix/store/k5fv93dimnnvqj89b3vzxky0qm3sdcdi-php-mbstring-8.4.19"
-      },
-      "system": "aarch64-linux",
       "group": "toplevel",
       "priority": 5
     },
@@ -1320,35 +928,6 @@
     {
       "attr_path": "nodejs",
       "broken": false,
-      "derivation": "/nix/store/jj8rw2gnisil7dw10xi2qdinad9jqp7s-nodejs-24.14.0.drv",
-      "description": "Event-driven I/O framework for the V8 JavaScript engine",
-      "install_id": "nodejs",
-      "license": "MIT",
-      "locked_url": "https://github.com/flox/nixpkgs?rev=6201e203d09599479a3b3450ed24fa81537ebc4e",
-      "name": "nodejs-24.14.0",
-      "pname": "nodejs",
-      "rev": "6201e203d09599479a3b3450ed24fa81537ebc4e",
-      "rev_count": 972949,
-      "rev_date": "2026-04-01T09:47:46Z",
-      "scrape_date": "2026-04-02T18:33:12.000533Z",
-      "stabilities": [
-        "unstable"
-      ],
-      "unfree": false,
-      "version": "24.14.0",
-      "outputs_to_install": [
-        "out"
-      ],
-      "outputs": {
-        "out": "/nix/store/vs8zaq8fvbbjqfg4bzn424kn55sj7s7y-nodejs-24.14.0"
-      },
-      "system": "aarch64-linux",
-      "group": "toplevel",
-      "priority": 5
-    },
-    {
-      "attr_path": "nodejs",
-      "broken": false,
       "derivation": "/nix/store/15s1kk2n6vg180wg04wj2wgnl19f03v7-nodejs-24.14.0.drv",
       "description": "Event-driven I/O framework for the V8 JavaScript engine",
       "install_id": "nodejs",
@@ -1402,36 +981,6 @@
         "out": "/nix/store/kz6sja0fr4h803dgza1dmc5921zs096y-php-openssl-8.4.19"
       },
       "system": "aarch64-darwin",
-      "group": "toplevel",
-      "priority": 5
-    },
-    {
-      "attr_path": "php84Extensions.openssl",
-      "broken": false,
-      "derivation": "/nix/store/plr9hhhc4pxxgqpvrk2v243pkdf3kvzr-php-openssl-8.4.19.drv",
-      "description": "PHP upstream extension: openssl",
-      "install_id": "openssl",
-      "license": "PHP-3.01",
-      "locked_url": "https://github.com/flox/nixpkgs?rev=6201e203d09599479a3b3450ed24fa81537ebc4e",
-      "name": "php-openssl-8.4.19",
-      "pname": "openssl",
-      "rev": "6201e203d09599479a3b3450ed24fa81537ebc4e",
-      "rev_count": 972949,
-      "rev_date": "2026-04-01T09:47:46Z",
-      "scrape_date": "2026-04-02T18:33:28.665173Z",
-      "stabilities": [
-        "unstable"
-      ],
-      "unfree": false,
-      "version": "8.4.19",
-      "outputs_to_install": [
-        "out"
-      ],
-      "outputs": {
-        "dev": "/nix/store/55zk76lwhp1b6symw0wij2vlaimvhc1d-php-openssl-8.4.19-dev",
-        "out": "/nix/store/zy71n4cmgcn5pg6d7lpi5gp61sz9y3z0-php-openssl-8.4.19"
-      },
-      "system": "aarch64-linux",
       "group": "toplevel",
       "priority": 5
     },
@@ -1498,36 +1047,6 @@
     {
       "attr_path": "php84Extensions.pdo",
       "broken": false,
-      "derivation": "/nix/store/5i89q84ww0ca8j0d4nrwvjvbafql0vs7-php-pdo-8.4.19.drv",
-      "description": "PHP upstream extension: pdo",
-      "install_id": "pdo",
-      "license": "PHP-3.01",
-      "locked_url": "https://github.com/flox/nixpkgs?rev=6201e203d09599479a3b3450ed24fa81537ebc4e",
-      "name": "php-pdo-8.4.19",
-      "pname": "pdo",
-      "rev": "6201e203d09599479a3b3450ed24fa81537ebc4e",
-      "rev_count": 972949,
-      "rev_date": "2026-04-01T09:47:46Z",
-      "scrape_date": "2026-04-02T18:33:28.679724Z",
-      "stabilities": [
-        "unstable"
-      ],
-      "unfree": false,
-      "version": "8.4.19",
-      "outputs_to_install": [
-        "out"
-      ],
-      "outputs": {
-        "dev": "/nix/store/ndrsxa868r70q2v9ffg153lhvbpfzbbj-php-pdo-8.4.19-dev",
-        "out": "/nix/store/x9m9man2bwg1bqya7s182xwwg14p29fc-php-pdo-8.4.19"
-      },
-      "system": "aarch64-linux",
-      "group": "toplevel",
-      "priority": 5
-    },
-    {
-      "attr_path": "php84Extensions.pdo",
-      "broken": false,
       "derivation": "/nix/store/y7x101z8gazkk55is2443xs4l5mxb07i-php-pdo-8.4.19.drv",
       "description": "PHP upstream extension: pdo",
       "install_id": "pdo",
@@ -1588,36 +1107,6 @@
     {
       "attr_path": "php84Extensions.pdo_pgsql",
       "broken": false,
-      "derivation": "/nix/store/3hmy80v7r7vk5bizbl50rg70gw6p7r5r-php-pdo_pgsql-8.4.19.drv",
-      "description": "PHP upstream extension: pdo_pgsql",
-      "install_id": "pdo_pgsql",
-      "license": "PHP-3.01",
-      "locked_url": "https://github.com/flox/nixpkgs?rev=6201e203d09599479a3b3450ed24fa81537ebc4e",
-      "name": "php-pdo_pgsql-8.4.19",
-      "pname": "pdo_pgsql",
-      "rev": "6201e203d09599479a3b3450ed24fa81537ebc4e",
-      "rev_count": 972949,
-      "rev_date": "2026-04-01T09:47:46Z",
-      "scrape_date": "2026-04-02T18:33:28.689882Z",
-      "stabilities": [
-        "unstable"
-      ],
-      "unfree": false,
-      "version": "8.4.19",
-      "outputs_to_install": [
-        "out"
-      ],
-      "outputs": {
-        "dev": "/nix/store/0f2qhgr57w0kz89z7yq386i07zsccs88-php-pdo_pgsql-8.4.19-dev",
-        "out": "/nix/store/xx58cawn89hlcirsygskxxnm8byfhfnh-php-pdo_pgsql-8.4.19"
-      },
-      "system": "aarch64-linux",
-      "group": "toplevel",
-      "priority": 5
-    },
-    {
-      "attr_path": "php84Extensions.pdo_pgsql",
-      "broken": false,
       "derivation": "/nix/store/l7ghyd7npxn0zc9zwkhn6840j6c0fz70-php-pdo_pgsql-8.4.19.drv",
       "description": "PHP upstream extension: pdo_pgsql",
       "install_id": "pdo_pgsql",
@@ -1671,35 +1160,6 @@
         "out": "/nix/store/hfmjnaj5hd8aszw0pw1z7jg8azk8sny6-php-with-extensions-8.4.19"
       },
       "system": "aarch64-darwin",
-      "group": "toplevel",
-      "priority": 5
-    },
-    {
-      "attr_path": "php84",
-      "broken": false,
-      "derivation": "/nix/store/4mklllc8n6jfs52vb2k27qblm5q9a6xk-php-with-extensions-8.4.19.drv",
-      "description": "HTML-embedded scripting language",
-      "install_id": "php84",
-      "license": "PHP-3.01",
-      "locked_url": "https://github.com/flox/nixpkgs?rev=6201e203d09599479a3b3450ed24fa81537ebc4e",
-      "name": "php-with-extensions-8.4.19",
-      "pname": "php84",
-      "rev": "6201e203d09599479a3b3450ed24fa81537ebc4e",
-      "rev_count": 972949,
-      "rev_date": "2026-04-01T09:47:46Z",
-      "scrape_date": "2026-04-02T18:33:28.559062Z",
-      "stabilities": [
-        "unstable"
-      ],
-      "unfree": false,
-      "version": "8.4.19",
-      "outputs_to_install": [
-        "out"
-      ],
-      "outputs": {
-        "out": "/nix/store/kcslyv42001y3xwr38lk2sg75p8rczsl-php-with-extensions-8.4.19"
-      },
-      "system": "aarch64-linux",
       "group": "toplevel",
       "priority": 5
     },
@@ -1767,45 +1227,6 @@
         "pltcl": "/nix/store/ya921lh5kkcrdgk09y9580prw5yg27f2-postgresql-17.9-pltcl"
       },
       "system": "aarch64-darwin",
-      "group": "toplevel",
-      "priority": 5
-    },
-    {
-      "attr_path": "postgresql_17",
-      "broken": false,
-      "derivation": "/nix/store/nqvs6am9amb3lgdna66s6ipwwmjb7kga-postgresql-17.9.drv",
-      "description": "Powerful, open source object-relational database system",
-      "install_id": "postgresql_17",
-      "license": "PostgreSQL",
-      "locked_url": "https://github.com/flox/nixpkgs?rev=6201e203d09599479a3b3450ed24fa81537ebc4e",
-      "name": "postgresql-17.9",
-      "pname": "postgresql_17",
-      "rev": "6201e203d09599479a3b3450ed24fa81537ebc4e",
-      "rev_count": 972949,
-      "rev_date": "2026-04-01T09:47:46Z",
-      "scrape_date": "2026-04-02T18:33:31.650923Z",
-      "stabilities": [
-        "unstable"
-      ],
-      "unfree": false,
-      "version": "17.9",
-      "outputs_to_install": [
-        "man",
-        "out"
-      ],
-      "outputs": {
-        "debug": "/nix/store/rlk7xis3dfyll5z1fny70ksi3yqh1yy7-postgresql-17.9-debug",
-        "dev": "/nix/store/gvivc80vkanv4cd41r1fz0dz9qr2bsjq-postgresql-17.9-dev",
-        "doc": "/nix/store/39f586jzgzlkcc3dp8zajyjnf2w2mymr-postgresql-17.9-doc",
-        "jit": "/nix/store/iw7rjv0gjb23fwil2j0zjbghrj8bgd7q-postgresql-17.9-jit",
-        "lib": "/nix/store/b25khikzni3m8q8nyv3mrxa5v63bqsam-postgresql-17.9-lib",
-        "man": "/nix/store/j22nri44hhgyxbg78glds0im2y608cn9-postgresql-17.9-man",
-        "out": "/nix/store/bw97pvf1fg3y7yjvw24g83448v8p48m0-postgresql-17.9",
-        "plperl": "/nix/store/951fcy0jfrwz8rhi8668fqi72wwdj1qa-postgresql-17.9-plperl",
-        "plpython3": "/nix/store/fha23nr7d2i16ns2z7wsrlx65fxpazxh-postgresql-17.9-plpython3",
-        "pltcl": "/nix/store/b9zsqpp7znmvxghjy9ihlk3p75xvd3pz-postgresql-17.9-pltcl"
-      },
-      "system": "aarch64-linux",
       "group": "toplevel",
       "priority": 5
     },
@@ -1881,36 +1302,6 @@
     {
       "attr_path": "php84Extensions.session",
       "broken": false,
-      "derivation": "/nix/store/q15h6h5m7laq670f51wlcbrikjck7415-php-session-8.4.19.drv",
-      "description": "PHP upstream extension: session",
-      "install_id": "session",
-      "license": "PHP-3.01",
-      "locked_url": "https://github.com/flox/nixpkgs?rev=6201e203d09599479a3b3450ed24fa81537ebc4e",
-      "name": "php-session-8.4.19",
-      "pname": "session",
-      "rev": "6201e203d09599479a3b3450ed24fa81537ebc4e",
-      "rev_count": 972949,
-      "rev_date": "2026-04-01T09:47:46Z",
-      "scrape_date": "2026-04-02T18:33:28.719139Z",
-      "stabilities": [
-        "unstable"
-      ],
-      "unfree": false,
-      "version": "8.4.19",
-      "outputs_to_install": [
-        "out"
-      ],
-      "outputs": {
-        "dev": "/nix/store/vv32bzj068dqn6qxgcjkvalif7zki5mb-php-session-8.4.19-dev",
-        "out": "/nix/store/0zingmssjsc8s09xfpndyrw9gq4jcz6r-php-session-8.4.19"
-      },
-      "system": "aarch64-linux",
-      "group": "toplevel",
-      "priority": 5
-    },
-    {
-      "attr_path": "php84Extensions.session",
-      "broken": false,
       "derivation": "/nix/store/ssvrcfaxmhn197wcvidr78i8g0hzvbx8-php-session-8.4.19.drv",
       "description": "PHP upstream extension: session",
       "install_id": "session",
@@ -1965,36 +1356,6 @@
         "out": "/nix/store/39w2hj3xz1ia93v1wyvzd3spr527hh63-php-simplexml-8.4.19"
       },
       "system": "aarch64-darwin",
-      "group": "toplevel",
-      "priority": 5
-    },
-    {
-      "attr_path": "php84Extensions.simplexml",
-      "broken": false,
-      "derivation": "/nix/store/dy0hnsmqp6jl8z42447sisswmwx2q9vl-php-simplexml-8.4.19.drv",
-      "description": "PHP upstream extension: simplexml",
-      "install_id": "simplexml",
-      "license": "PHP-3.01",
-      "locked_url": "https://github.com/flox/nixpkgs?rev=6201e203d09599479a3b3450ed24fa81537ebc4e",
-      "name": "php-simplexml-8.4.19",
-      "pname": "simplexml",
-      "rev": "6201e203d09599479a3b3450ed24fa81537ebc4e",
-      "rev_count": 972949,
-      "rev_date": "2026-04-01T09:47:46Z",
-      "scrape_date": "2026-04-02T18:33:28.723204Z",
-      "stabilities": [
-        "unstable"
-      ],
-      "unfree": false,
-      "version": "8.4.19",
-      "outputs_to_install": [
-        "out"
-      ],
-      "outputs": {
-        "dev": "/nix/store/ldhbxrdhdfzayk8z1ydd9nixn6h1ydih-php-simplexml-8.4.19-dev",
-        "out": "/nix/store/b3f6rlg5hnxk6nn2q867bz53bp72qzbk-php-simplexml-8.4.19"
-      },
-      "system": "aarch64-linux",
       "group": "toplevel",
       "priority": 5
     },
@@ -2061,36 +1422,6 @@
     {
       "attr_path": "php84Extensions.sockets",
       "broken": false,
-      "derivation": "/nix/store/k7i0xwgzzxrb7kh5fws34m3c0xb9ffn2-php-sockets-8.4.19.drv",
-      "description": "PHP upstream extension: sockets",
-      "install_id": "sockets",
-      "license": "PHP-3.01",
-      "locked_url": "https://github.com/flox/nixpkgs?rev=6201e203d09599479a3b3450ed24fa81537ebc4e",
-      "name": "php-sockets-8.4.19",
-      "pname": "sockets",
-      "rev": "6201e203d09599479a3b3450ed24fa81537ebc4e",
-      "rev_count": 972949,
-      "rev_date": "2026-04-01T09:47:46Z",
-      "scrape_date": "2026-04-02T18:33:28.733702Z",
-      "stabilities": [
-        "unstable"
-      ],
-      "unfree": false,
-      "version": "8.4.19",
-      "outputs_to_install": [
-        "out"
-      ],
-      "outputs": {
-        "dev": "/nix/store/q552hbx7hpra4hcrx3icisvmsspj0bx2-php-sockets-8.4.19-dev",
-        "out": "/nix/store/njwikj3ab9jhksdi9civ55x68kgmnxdx-php-sockets-8.4.19"
-      },
-      "system": "aarch64-linux",
-      "group": "toplevel",
-      "priority": 5
-    },
-    {
-      "attr_path": "php84Extensions.sockets",
-      "broken": false,
       "derivation": "/nix/store/gmmwcl0nh11wfrxp74m7laldjjcxs751-php-sockets-8.4.19.drv",
       "description": "PHP upstream extension: sockets",
       "install_id": "sockets",
@@ -2145,36 +1476,6 @@
         "out": "/nix/store/902qrzfki2liq5w1c9256k83lrckm1cv-php-tokenizer-8.4.19"
       },
       "system": "aarch64-darwin",
-      "group": "toplevel",
-      "priority": 5
-    },
-    {
-      "attr_path": "php84Extensions.tokenizer",
-      "broken": false,
-      "derivation": "/nix/store/bxan07fxx5bzyxq82xy0gzr4pmp86zki-php-tokenizer-8.4.19.drv",
-      "description": "PHP upstream extension: tokenizer",
-      "install_id": "tokenizer",
-      "license": "PHP-3.01",
-      "locked_url": "https://github.com/flox/nixpkgs?rev=6201e203d09599479a3b3450ed24fa81537ebc4e",
-      "name": "php-tokenizer-8.4.19",
-      "pname": "tokenizer",
-      "rev": "6201e203d09599479a3b3450ed24fa81537ebc4e",
-      "rev_count": 972949,
-      "rev_date": "2026-04-01T09:47:46Z",
-      "scrape_date": "2026-04-02T18:33:28.759142Z",
-      "stabilities": [
-        "unstable"
-      ],
-      "unfree": false,
-      "version": "8.4.19",
-      "outputs_to_install": [
-        "out"
-      ],
-      "outputs": {
-        "dev": "/nix/store/gc4c43vs241lyk8av7f434w092q68033-php-tokenizer-8.4.19-dev",
-        "out": "/nix/store/7365wc8fp6c3xck3skgffs5sar9kai1k-php-tokenizer-8.4.19"
-      },
-      "system": "aarch64-linux",
       "group": "toplevel",
       "priority": 5
     },
@@ -2241,36 +1542,6 @@
     {
       "attr_path": "php84Extensions.xmlreader",
       "broken": false,
-      "derivation": "/nix/store/h935lvk92himyxp3kpbg36g08pxmswnl-php-xmlreader-8.4.19.drv",
-      "description": "PHP upstream extension: xmlreader",
-      "install_id": "xmlreader",
-      "license": "PHP-3.01",
-      "locked_url": "https://github.com/flox/nixpkgs?rev=6201e203d09599479a3b3450ed24fa81537ebc4e",
-      "name": "php-xmlreader-8.4.19",
-      "pname": "xmlreader",
-      "rev": "6201e203d09599479a3b3450ed24fa81537ebc4e",
-      "rev_count": 972949,
-      "rev_date": "2026-04-01T09:47:46Z",
-      "scrape_date": "2026-04-02T18:33:28.773504Z",
-      "stabilities": [
-        "unstable"
-      ],
-      "unfree": false,
-      "version": "8.4.19",
-      "outputs_to_install": [
-        "out"
-      ],
-      "outputs": {
-        "dev": "/nix/store/fvd17avsavx51zn5rs3vdjk3bbcbk641-php-xmlreader-8.4.19-dev",
-        "out": "/nix/store/cy1g72k0a0icjfnjk92b7n69qn6n2qlw-php-xmlreader-8.4.19"
-      },
-      "system": "aarch64-linux",
-      "group": "toplevel",
-      "priority": 5
-    },
-    {
-      "attr_path": "php84Extensions.xmlreader",
-      "broken": false,
       "derivation": "/nix/store/6xyarw82d5g4kv7anj5sq5dd6w8gd6yq-php-xmlreader-8.4.19.drv",
       "description": "PHP upstream extension: xmlreader",
       "install_id": "xmlreader",
@@ -2325,36 +1596,6 @@
         "out": "/nix/store/pfhlh50k7ylbxkcaqkl2g01rmiqsi6p7-php-xmlwriter-8.4.19"
       },
       "system": "aarch64-darwin",
-      "group": "toplevel",
-      "priority": 5
-    },
-    {
-      "attr_path": "php84Extensions.xmlwriter",
-      "broken": false,
-      "derivation": "/nix/store/b67f94nxnvmiv1ac0gihjnwgmdknd3y4-php-xmlwriter-8.4.19.drv",
-      "description": "PHP upstream extension: xmlwriter",
-      "install_id": "xmlwriter",
-      "license": "PHP-3.01",
-      "locked_url": "https://github.com/flox/nixpkgs?rev=6201e203d09599479a3b3450ed24fa81537ebc4e",
-      "name": "php-xmlwriter-8.4.19",
-      "pname": "xmlwriter",
-      "rev": "6201e203d09599479a3b3450ed24fa81537ebc4e",
-      "rev_count": 972949,
-      "rev_date": "2026-04-01T09:47:46Z",
-      "scrape_date": "2026-04-02T18:33:28.775519Z",
-      "stabilities": [
-        "unstable"
-      ],
-      "unfree": false,
-      "version": "8.4.19",
-      "outputs_to_install": [
-        "out"
-      ],
-      "outputs": {
-        "dev": "/nix/store/0zxfz00nkbz6pg15wxijl2r68yp68n2x-php-xmlwriter-8.4.19-dev",
-        "out": "/nix/store/vk7fxdar5p53d22q38ypr6j4gzs19fs5-php-xmlwriter-8.4.19"
-      },
-      "system": "aarch64-linux",
       "group": "toplevel",
       "priority": 5
     },
@@ -2421,36 +1662,6 @@
     {
       "attr_path": "php84Extensions.zip",
       "broken": false,
-      "derivation": "/nix/store/wrvb3iyn75dpb3zazw0x0n93g785m4mp-php-zip-8.4.19.drv",
-      "description": "PHP upstream extension: zip",
-      "install_id": "zip",
-      "license": "PHP-3.01",
-      "locked_url": "https://github.com/flox/nixpkgs?rev=6201e203d09599479a3b3450ed24fa81537ebc4e",
-      "name": "php-zip-8.4.19",
-      "pname": "zip",
-      "rev": "6201e203d09599479a3b3450ed24fa81537ebc4e",
-      "rev_count": 972949,
-      "rev_date": "2026-04-01T09:47:46Z",
-      "scrape_date": "2026-04-02T18:33:28.783697Z",
-      "stabilities": [
-        "unstable"
-      ],
-      "unfree": false,
-      "version": "8.4.19",
-      "outputs_to_install": [
-        "out"
-      ],
-      "outputs": {
-        "dev": "/nix/store/plgy1hkjf1gkfj8q1faaqrhl5hnqw6jk-php-zip-8.4.19-dev",
-        "out": "/nix/store/sd5z58g97v61x5pams6m77bnfl1gsc4k-php-zip-8.4.19"
-      },
-      "system": "aarch64-linux",
-      "group": "toplevel",
-      "priority": 5
-    },
-    {
-      "attr_path": "php84Extensions.zip",
-      "broken": false,
       "derivation": "/nix/store/798qdxvdjx0bn0086vijfgvkcj56zwgr-php-zip-8.4.19.drv",
       "description": "PHP upstream extension: zip",
       "install_id": "zip",
@@ -2505,36 +1716,6 @@
         "out": "/nix/store/7c8hb7qkaklw3ag7z6zwcmshfhr994ry-php-zlib-8.4.19"
       },
       "system": "aarch64-darwin",
-      "group": "toplevel",
-      "priority": 5
-    },
-    {
-      "attr_path": "php84Extensions.zlib",
-      "broken": false,
-      "derivation": "/nix/store/kwyhxwqdj9idzb4s0w5xyximb3i8mcha-php-zlib-8.4.19.drv",
-      "description": "PHP upstream extension: zlib",
-      "install_id": "zlib",
-      "license": "PHP-3.01",
-      "locked_url": "https://github.com/flox/nixpkgs?rev=6201e203d09599479a3b3450ed24fa81537ebc4e",
-      "name": "php-zlib-8.4.19",
-      "pname": "zlib",
-      "rev": "6201e203d09599479a3b3450ed24fa81537ebc4e",
-      "rev_count": 972949,
-      "rev_date": "2026-04-01T09:47:46Z",
-      "scrape_date": "2026-04-02T18:33:28.785806Z",
-      "stabilities": [
-        "unstable"
-      ],
-      "unfree": false,
-      "version": "8.4.19",
-      "outputs_to_install": [
-        "out"
-      ],
-      "outputs": {
-        "dev": "/nix/store/7bwiaif2sw7ifb0vj366h70pljb26c0y-php-zlib-8.4.19-dev",
-        "out": "/nix/store/0r5a7d7jdxpwhxslr7krnhpfzr7rcldw-php-zlib-8.4.19"
-      },
-      "system": "aarch64-linux",
       "group": "toplevel",
       "priority": 5
     },

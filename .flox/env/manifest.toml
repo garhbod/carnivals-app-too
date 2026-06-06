@@ -62,6 +62,11 @@ on-activate = """
     set +a
   fi
 
+  # Export PGDATABASE so psql/pg_dump work without -d flags
+  if [ -n "$DB_DATABASE" ]; then
+    export PGDATABASE="$DB_DATABASE"
+  fi
+
   # Initialize PostgreSQL data directory if needed
   if [ ! -d "$FLOX_ENV_CACHE/postgres/data" ]; then
     mkdir -p "$FLOX_ENV_CACHE/postgres"
@@ -119,25 +124,6 @@ FPMEOF
 """
 
 
-## Profile script ----------------------------------------------------
-## ... sourced by _your shell_ when you run 'flox activate'.
-## -------------------------------------------------------------------
-[profile]
-common = """
-  # Export DB_* vars from .env into the shell
-  if [ -f "$FLOX_ENV_PROJECT/.env" ]; then
-    while IFS= read -r line; do
-      export "$line"
-    done <<EOT
-$(grep '^DB_[A-Z_]*=' "$FLOX_ENV_PROJECT/.env")
-EOT
-    # Derive PGDATABASE so psql/pg_dump work without -d flags
-    if [ -n "$DB_DATABASE" ]; then
-      export PGDATABASE="$DB_DATABASE"
-    fi
-  fi
-"""
-
 
 ## Services ---------------------------------------------------------
 ##  $ flox services start             <- Starts all services
@@ -194,6 +180,6 @@ caddy.command = """
 
 ## Other Environment Options -----------------------------------------
 [options]
-systems = ["aarch64-darwin", "aarch64-linux", "x86_64-linux"]
+systems = ["aarch64-darwin", "x86_64-linux"]
 # Uncomment to disable CUDA detection.
 # cuda-detection = false
