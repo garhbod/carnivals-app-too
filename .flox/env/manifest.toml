@@ -44,7 +44,6 @@ caddy.pkg-path = "caddy"
 [vars]
 PGDATA = "$FLOX_ENV_CACHE/postgres/data"
 PGHOST = "localhost"
-PGPORT = "5432"
 PGUSER = "postgres"
 PHP_MEMORY_LIMIT = "512M"
 APP_ROOT = "$FLOX_ENV_PROJECT"
@@ -62,6 +61,53 @@ on-activate = """
     set +a
   fi
 
+  # --- Find a free TCP port for PostgreSQL ---
+
+  port_is_free() {
+    local p=$1
+    if command -v ss >/dev/null 2>&1; then
+      ! ss -tln | grep -q ":$p "
+    elif command -v lsof >/dev/null 2>&1; then
+      ! lsof -nP -iTCP:"$p" -sTCP:LISTEN >/dev/null 2>&1
+    else
+      ! (echo >/dev/tcp/127.0.0.1/"$p") 2>/dev/null
+    fi
+  }
+
+  PORT_CACHE="$FLOX_ENV_CACHE/postgres/dynamic-port"
+  PID_FILE="$PGDATA/postmaster.pid"
+
+  if [ -f "$PORT_CACHE" ] && [ -f "$PID_FILE" ] && kill -0 "$(head -n1 "$PID_FILE")" 2>/dev/null; then
+    PORT="$(cat "$PORT_CACHE")"
+  else
+    START_PORT="${DB_PORT:-5432}"
+    PORT="$START_PORT"
+    MAX_PORT=$((START_PORT + 100))
+
+    while [ "$PORT" -le "$MAX_PORT" ]; do
+      if port_is_free "$PORT"; then
+        break
+      fi
+      PORT=$((PORT + 1))
+    done
+
+    if [ "$PORT" -gt "$MAX_PORT" ]; then
+      echo "ERROR: No free port in range $START_PORT-$MAX_PORT" >&2
+      exit 1
+    fi
+
+    mkdir -p "$(dirname "$PORT_CACHE")"
+    echo "$PORT" > "$PORT_CACHE"
+
+    if [ "$PORT" != "$START_PORT" ]; then
+      echo "Note: PostgreSQL using port $PORT (port $START_PORT was in use)" >&2
+    fi
+  fi
+
+  export PGPORT="$PORT"
+  export DB_PORT="$PORT"
+  # --- End port scan ---
+
   # Export PGDATABASE so psql/pg_dump work without -d flags
   if [ -n "$DB_DATABASE" ]; then
     export PGDATABASE="$DB_DATABASE"
@@ -75,7 +121,7 @@ on-activate = """
 
   # Create the application database if it doesn't exist
   if [ "$DB_CONNECTION" = "pgsql" ] && [ -n "$DB_DATABASE" ] && command -v createdb > /dev/null 2>&1; then
-    createdb -h localhost -p 5432 -U postgres "$DB_DATABASE" 2>/dev/null || true
+    createdb -h localhost -p "$PGPORT" -U postgres "$DB_DATABASE" 2>/dev/null || true
   fi
 
   # Configure PHP
@@ -135,7 +181,7 @@ postgres.command = """
   exec postgres -D "$FLOX_ENV_CACHE/postgres/data" \
     -k "$FLOX_ENV_CACHE/postgres" \
     -h localhost \
-    -p 5432
+    -p "${PGPORT:-5432}"
 """
 postgres.is-daemon = true
 postgres.shutdown.command = "pg_ctl stop -D \"$FLOX_ENV_CACHE/postgres/data\" -m fast"
