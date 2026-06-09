@@ -11,12 +11,15 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Spatie\Multitenancy\Concerns\UsesMultitenancyConfig;
+use Spatie\Multitenancy\Contracts\IsTenant;
+use Spatie\Multitenancy\Models\Concerns\ImplementsTenant;
 
 #[Fillable(['name', 'slug', 'is_personal'])]
-class Team extends Model
+class Team extends Model implements IsTenant
 {
     /** @use HasFactory<TeamFactory> */
-    use GeneratesUniqueTeamSlugs, HasFactory, SoftDeletes;
+    use GeneratesUniqueTeamSlugs, HasFactory, ImplementsTenant, SoftDeletes, UsesMultitenancyConfig;
 
     /**
      * Bootstrap the model and its traits.
@@ -99,5 +102,14 @@ class Team extends Model
     public function getRouteKeyName(): string
     {
         return 'slug';
+    }
+
+    /**
+     * Get the database name for the tenant connection.
+     * Override the ImplementsTenant default since Team uses a shared database.
+     */
+    public function getDatabaseName(): string
+    {
+        return config('database.default');
     }
 }
