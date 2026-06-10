@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\Team;
 use App\Multitenancy\TeamTenantFinder;
 use Closure;
 use Illuminate\Http\Request;
@@ -16,6 +17,8 @@ class InitializeTenancy
 
         if ($tenant !== null) {
             $tenant->makeCurrent();
+        } else {
+            Team::forgetCurrent();
         }
 
         return $next($request);
