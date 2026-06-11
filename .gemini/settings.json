@@ -6,11 +6,17 @@
         },
         "backlog": {
             "command": "backlog",
-            "args": ["mcp", "start"]
+            "args": [
+                "mcp",
+                "start"
+            ]
         },
         "laravel-boost": {
             "command": "php",
-            "args": ["artisan", "boost:mcp"]
+            "args": [
+                "artisan",
+                "boost:mcp"
+            ]
         }
     }
 }

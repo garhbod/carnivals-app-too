@@ -4,17 +4,27 @@
         "laravel-boost": {
             "type": "local",
             "enabled": true,
-            "command": ["php", "artisan", "boost:mcp"]
+            "command": [
+                "php",
+                "artisan",
+                "boost:mcp"
+            ]
         },
         "flox": {
             "type": "local",
             "enabled": true,
-            "command": ["flox-mcp"]
+            "command": [
+                "flox-mcp"
+            ]
         },
         "backlog": {
             "type": "local",
             "enabled": true,
-            "command": ["backlog", "mcp", "start"]
+            "command": [
+                "backlog",
+                "mcp",
+                "start"
+            ]
         }
     }
 }
