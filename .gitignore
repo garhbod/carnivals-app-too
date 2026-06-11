@@ -27,5 +27,6 @@ yarn-error.log
 /.nova
 /.vscode
 /.zed
+/.junie
 /tsconfig.tsbuildinfo
 /.kilo/plans
