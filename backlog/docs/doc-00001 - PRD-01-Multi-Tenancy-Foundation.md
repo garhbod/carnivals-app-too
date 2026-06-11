@@ -5,6 +5,7 @@ type: other
 created_date: '2026-06-09 13:36'
 updated_date: '2026-06-09 14:17'
 ---
+
 # PRD: Multi-Tenancy Foundation — Teams + spatie/laravel-multitenancy + PostgreSQL RLS
 
 ## 1. Executive Summary
@@ -14,6 +15,7 @@ updated_date: '2026-06-09 14:17'
 **Proposed Solution:** Activate `spatie/laravel-multitenancy` with the existing `Team` model as the tenant, implement a shared-database strategy with a `BelongsToTeam` global scope on tenant-scoped models, and add PostgreSQL Row-Level Security as a second layer of data isolation. The existing teams infrastructure (roles, invitations, switching, URL routing) becomes the tenancy backbone.
 
 **Success Criteria:**
+
 - 100% tenant data isolation verified by automated tests (zero cross-tenant data leakage)
 - Tenant resolution completes in under 2ms (cached team lookup)
 - Every tenant-scoped query is filtered by `team_id` via global scope AND enforced at the database level by RLS
@@ -22,6 +24,7 @@ updated_date: '2026-06-09 14:17'
 - RLS policies enforced on all tenant-scoped tables
 
 **Divergences from the childcare-crm PRD:**
+
 - Tenant model is `Team` (not `Organisation`)
 - No Filament — this is an Inertia/Vue SPA
 - No Australian compliance requirements (ABN, etc.)
@@ -36,34 +39,34 @@ updated_date: '2026-06-09 14:17'
 
 ### What Exists Today
 
-| Aspect | Status |
-|--------|--------|
-| Team model (id, name, slug, is_personal, soft deletes) | Mature |
-| User-Team many-to-many via team_members pivot with role | Mature |
-| TeamRole enum (Owner=3, Admin=2, Member=1) | Mature |
-| TeamPermission enum (7 granular permissions) | Mature |
-| TeamPolicy with full authorization checks | Mature |
-| Team invitations (code-based, 3-day expiry, email notification) | Mature |
-| Team switching (URL defaults, current_team_id on users) | Mature |
-| EnsureTeamMembership middleware with role enforcement | Mature |
-| SetTeamUrlDefaults middleware (URL::defaults) | Mature |
-| Inertia shared props (currentTeam, teams) | Mature |
-| Fortify auth with personal team creation on registration | Mature |
-| spatie/laravel-multitenancy installed (v4.1) | Dormant |
-| PostgreSQL database | Configured |
+| Aspect                                                          | Status     |
+| --------------------------------------------------------------- | ---------- |
+| Team model (id, name, slug, is_personal, soft deletes)          | Mature     |
+| User-Team many-to-many via team_members pivot with role         | Mature     |
+| TeamRole enum (Owner=3, Admin=2, Member=1)                      | Mature     |
+| TeamPermission enum (7 granular permissions)                    | Mature     |
+| TeamPolicy with full authorization checks                       | Mature     |
+| Team invitations (code-based, 3-day expiry, email notification) | Mature     |
+| Team switching (URL defaults, current_team_id on users)         | Mature     |
+| EnsureTeamMembership middleware with role enforcement           | Mature     |
+| SetTeamUrlDefaults middleware (URL::defaults)                   | Mature     |
+| Inertia shared props (currentTeam, teams)                       | Mature     |
+| Fortify auth with personal team creation on registration        | Mature     |
+| spatie/laravel-multitenancy installed (v4.1)                    | Dormant    |
+| PostgreSQL database                                             | Configured |
 
 ### What's Missing
 
-| Gap | Detail |
-|-----|--------|
-| No tenant-scoped models | Only Team, User, Membership, TeamInvitation exist — no business models |
-| No BelongsToTeam global scope | No trait to auto-scope queries by current team |
-| No spatie/multitenancy tenant finder | `tenant_finder` is `null` in config |
-| No spatie/multitenancy tenant model | Uses package default `Spatie\Multitenancy\Models\Tenant` |
-| No spatie/multitenancy switch tasks | All commented out |
-| No PostgreSQL RLS policies | No RLS policies exist on any table |
-| No tenant-aware jobs | Queue jobs don't carry team context |
-| No console command tenant scoping | Artisan commands unaware of tenants |
+| Gap                                  | Detail                                                                 |
+| ------------------------------------ | ---------------------------------------------------------------------- |
+| No tenant-scoped models              | Only Team, User, Membership, TeamInvitation exist — no business models |
+| No BelongsToTeam global scope        | No trait to auto-scope queries by current team                         |
+| No spatie/multitenancy tenant finder | `tenant_finder` is `null` in config                                    |
+| No spatie/multitenancy tenant model  | Uses package default `Spatie\Multitenancy\Models\Tenant`               |
+| No spatie/multitenancy switch tasks  | All commented out                                                      |
+| No PostgreSQL RLS policies           | No RLS policies exist on any table                                     |
+| No tenant-aware jobs                 | Queue jobs don't carry team context                                    |
+| No console command tenant scoping    | Artisan commands unaware of tenants                                    |
 
 ---
 
@@ -101,7 +104,6 @@ updated_date: '2026-06-09 14:17'
 │  ┌──────────────────────────────────────────────┐ │
 │  │  app.current_team_id → session variable       │ │
 │  │  RLS policies on tenant-scoped tables         │ │
-│  │  Bypass RLS for Super Admin (no tenant ctx)   │ │
 │  └──────────────────────────────────────────────┘ │
 └──────────────────────────────────────────────────┘
 ```
@@ -163,6 +165,7 @@ This column is the foreign key that both the global scope and RLS policy depend 
 #### 1.1 — TeamTenantFinder
 
 Create `app/Multitenancy/TeamTenantFinder.php`:
+
 - Extends `Spatie\Multitenancy\TenantFinder\TenantFinder`
 - Extracts `{current_team}` from the route parameter
 - Resolves `Team::where('slug', $slug)->firstOrFail()`
@@ -172,6 +175,7 @@ Create `app/Multitenancy/TeamTenantFinder.php`:
 #### 1.2 — Team Implements IsTenant
 
 Update `Team` model:
+
 - `implements Spatie\Multitenancy\Contracts\IsTenant`
 - Use `ImplementsTenant` + `UsesMultitenancyConfig` traits
 - Override `getDatabaseName()` for shared database
@@ -179,6 +183,7 @@ Update `Team` model:
 #### 1.3 — Update multitenancy.php Config
 
 Set:
+
 - `tenant_finder` → `\App\Multitenancy\TeamTenantFinder::class`
 - `tenant_model` → `\App\Models\Team::class`
 - `switch_tenant_tasks` → `SetSessionTeamId`, `PrefixCacheTask`
@@ -200,6 +205,7 @@ Add middleware to bootstrap/app.php, wire into route groups.
 #### 2.1 — BelongsToTeam Trait
 
 Create `app/Concerns/BelongsToTeam.php`:
+
 - Applied to any model with a `team_id` column
 - Global scope that filters by current tenant
 - `withoutTeam()` escape hatch
@@ -214,6 +220,7 @@ Create `app/Concerns/BelongsToTeam.php`:
 #### 3.1 — SetSessionTeamId Switch Task
 
 Create `app/Multitenancy/Tasks/SetSessionTeamId.php`:
+
 - Implements `SwitchTenantTask`
 - On `makeCurrent`: sets `app.current_team_id` session variable
 - On `forgetCurrent`: resets `app.current_team_id`
@@ -275,13 +282,13 @@ test('RLS blocks cross-tenant queries at database level', function () {
 
 ## 7. Risks & Mitigations
 
-| Risk | Impact | Mitigation |
-|------|--------|------------|
-| RLS policy blocks legitimate admin operations | High | Create bypass policy for connections with `app.is_super_admin = true`; test thoroughly |
-| BelongsToTeam scope breaks unauthenticated flows | High | Scope gracefully returns unfiltered when no tenant is current; test all auth flows |
-| Queue jobs lose tenant context | Medium | `queues_are_tenant_aware_by_default` is already enabled; explicitly test |
-| Performance of RLS session variable lookup | Low | `current_setting()` is in-memory, negligible overhead |
-| Existing tests break due to tenant requirement | Medium | `withoutTeam()` escape hatch in test setup helpers where needed |
+| Risk                                             | Impact | Mitigation                                                                                                                                |
+| ------------------------------------------------ | ------ | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| RLS policy blocks legitimate admin operations    | High   | Use `withoutTeam()` escape hatch for cross-tenant operations at the Eloquent layer; revisit RLS bypass if a platform admin role is needed |
+| BelongsToTeam scope breaks unauthenticated flows | High   | Scope gracefully returns unfiltered when no tenant is current; test all auth flows                                                        |
+| Queue jobs lose tenant context                   | Medium | `queues_are_tenant_aware_by_default` is already enabled; explicitly test                                                                  |
+| Performance of RLS session variable lookup       | Low    | `current_setting()` is in-memory, negligible overhead                                                                                     |
+| Existing tests break due to tenant requirement   | Medium | `withoutTeam()` escape hatch in test setup helpers where needed                                                                           |
 
 ---
 
@@ -294,10 +301,12 @@ The following corrections were identified during implementation of this PRD.
 **Finding:** The PRD assumed `teams.id` uses ULID (UUID-like) based on the plan's description. The actual schema uses `$table->id()` which creates a **BIGSERIAL/BIGINT** auto-incrementing primary key. All foreign key references (`team_members.team_id`, `team_members.user_id`, `team_invitations.team_id`, `users.current_team_id`) are also BIGINT.
 
 **Impact:**
+
 - The RLS policy template in the migration (`2026_06_09_133750_add_rls_policies_for_tenant_scoped_tables`) uses `current_setting('app.current_team_id')::uuid`, which will fail at runtime because the column type is BIGINT, not UUID. When tenant-scoped tables are added to the `TENANT_SCOPED_TABLES` array, this policy will throw a PostgreSQL type cast error.
 - The SQL template in Section 4 must read `team_id BIGINT NOT NULL REFERENCES teams(id) ON DELETE CASCADE`, not `UUID`.
 
 **Remediation:** Change the cast from `::uuid` to `::bigint` in the RLS migration before adding any tables to `TENANT_SCOPED_TABLES`:
+
 ```sql
 USING (team_id = current_setting('app.current_team_id')::bigint)
 WITH CHECK (team_id = current_setting('app.current_team_id')::bigint)
@@ -318,6 +327,7 @@ WITH CHECK (team_id = current_setting('app.current_team_id')::bigint)
 ### 8.4 — $table->id() vs ULID for All Tables
 
 **Finding:** The entire database uses `$table->id()` (BIGINT) for primary keys and `$table->foreignId()` for foreign keys. There is no ULID usage anywhere. This is consistent and simplifies RLS (integer comparison is cheaper than UUID). Future tenant-scoped models should continue this convention:
+
 ```php
 $table->id();
 $table->foreignId('team_id')->constrained()->cascadeOnDelete();
@@ -359,9 +369,9 @@ The PRD currently claims 100% tenant isolation, RLS on all tenant-scoped tables,
 
 The success criteria should separate Phase 1 deliverables from aspirational future guarantees.
 
-### 9.6 — RLS Bypass and No-Tenant Behavior Are Under-Specified
+### 9.6 — RLS Bypass and No-Tenant Behavior
 
-The architecture mentions bypassing RLS for Super Admin/no tenant context, but the implementation does not define a super-admin model, a concrete PostgreSQL policy, or exact no-tenant behavior. These rules need to be specified before relying on RLS for operational or administrative workflows.
+RLS bypass via a PostgreSQL `super_admin` role is intentionally not implemented. The `withoutTeam()` method on `BelongsToTeam` handles cross-tenant operations at the Eloquent layer (seeders, migrations, console commands). The RLS policy defaults to fail-closed: when `app.current_team_id` is not set, `current_setting('app.current_team_id', true)` returns NULL and no rows match. Revisit RLS-level bypass if a concrete platform admin role with cross-tenant database access becomes a requirement.
 
 ### 9.7 — Regression Evidence Is Not Yet Stable
 

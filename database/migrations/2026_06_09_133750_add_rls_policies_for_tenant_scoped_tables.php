@@ -21,26 +21,14 @@ return new class extends Migration
      */
     public function up(): void
     {
-        // Ensure the super_admin role exists before creating RLS policies.
-        // pg_has_role() throws an error if the role doesn't exist, which would
-        // break all queries on RLS-enabled tables. The role is for PostgreSQL-level
-        // operational/DBA access only — the application never connects as this role.
-        DB::statement("
-            DO $$ BEGIN
-                IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'super_admin') THEN
-                    CREATE ROLE super_admin WITH LOGIN BYPASSRLS;
-                END IF;
-            END $$;
-        ");
-
         foreach (self::TENANT_SCOPED_TABLES as $table) {
             DB::statement("ALTER TABLE {$table} ENABLE ROW LEVEL SECURITY");
 
             DB::statement("
                 CREATE POLICY tenant_isolation ON {$table}
                     FOR ALL
-                    USING (pg_has_role('super_admin', 'MEMBER') OR team_id = current_setting('app.current_team_id', true)::bigint)
-                    WITH CHECK (pg_has_role('super_admin', 'MEMBER') OR team_id = current_setting('app.current_team_id', true)::bigint)
+                    USING (team_id = current_setting('app.current_team_id', true)::bigint)
+                    WITH CHECK (team_id = current_setting('app.current_team_id', true)::bigint)
             ");
         }
     }
@@ -55,7 +43,5 @@ return new class extends Migration
 
             DB::statement("ALTER TABLE {$table} DISABLE ROW LEVEL SECURITY");
         }
-
-        DB::statement('DROP ROLE IF EXISTS super_admin');
     }
 };

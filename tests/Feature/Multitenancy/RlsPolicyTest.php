@@ -82,21 +82,3 @@ test('current_setting with missing_ok returns null for unset variable', function
 
     expect($result[0]->val)->toBeNull();
 });
-
-test('super_admin role bypasses RLS', function () {
-    $teamA = Team::factory()->create();
-    $teamB = Team::factory()->create();
-
-    DB::statement('CREATE TEMP TABLE rls_test_bypass (id BIGSERIAL PRIMARY KEY, team_id BIGINT NOT NULL, title TEXT)');
-    DB::statement('ALTER TABLE rls_test_bypass ENABLE ROW LEVEL SECURITY');
-    DB::statement("CREATE POLICY tenant_isolation ON rls_test_bypass FOR ALL USING (pg_has_role('super_admin', 'MEMBER') OR team_id = current_setting('app.current_team_id', true)::bigint) WITH CHECK (pg_has_role('super_admin', 'MEMBER') OR team_id = current_setting('app.current_team_id', true)::bigint)");
-
-    DB::insert('INSERT INTO rls_test_bypass (team_id, title) VALUES (?, ?)', [$teamA->id, 'Team A Post']);
-    DB::insert('INSERT INTO rls_test_bypass (team_id, title) VALUES (?, ?)', [$teamB->id, 'Team B Post']);
-
-    DB::statement('RESET app.current_team_id');
-
-    $rows = DB::select('SELECT * FROM rls_test_bypass');
-
-    expect($rows)->toHaveCount(2);
-});
