@@ -54,7 +54,7 @@ test('the team edit page can be rendered', function () {
     $user = User::factory()->create();
     $team = Team::factory()->create();
 
-    $team->members()->attach($user, ['role' => TeamRole::Owner->value]);
+    attachMember($user, $team, TeamRole::Owner);
 
     $response = $this
         ->actingAs($user)
@@ -67,7 +67,7 @@ test('teams can be updated by owners', function () {
     $user = User::factory()->create();
     $team = Team::factory()->create(['name' => 'Original Name']);
 
-    $team->members()->attach($user, ['role' => TeamRole::Owner->value]);
+    attachMember($user, $team, TeamRole::Owner);
 
     $response = $this
         ->actingAs($user)
@@ -88,8 +88,8 @@ test('teams cannot be updated by members', function () {
     $member = User::factory()->create();
     $team = Team::factory()->create();
 
-    $team->members()->attach($owner, ['role' => TeamRole::Owner->value]);
-    $team->members()->attach($member, ['role' => TeamRole::Member->value]);
+    attachMember($owner, $team, TeamRole::Owner);
+    attachMember($member, $team, TeamRole::Member);
 
     $response = $this
         ->actingAs($member)
@@ -104,7 +104,7 @@ test('teams can be deleted by owners', function () {
     $user = User::factory()->create();
     $team = Team::factory()->create();
 
-    $team->members()->attach($user, ['role' => TeamRole::Owner->value]);
+    attachMember($user, $team, TeamRole::Owner);
 
     $response = $this
         ->actingAs($user)
@@ -123,7 +123,7 @@ test('team deletion requires name confirmation', function () {
     $user = User::factory()->create();
     $team = Team::factory()->create();
 
-    $team->members()->attach($user, ['role' => TeamRole::Owner->value]);
+    attachMember($user, $team, TeamRole::Owner);
 
     $response = $this
         ->actingAs($user)
@@ -143,13 +143,13 @@ test('deleting current team switches to alphabetically first remaining team', fu
     $user = User::factory()->create(['name' => 'Mike']);
 
     $zuluTeam = Team::factory()->create(['name' => 'Zulu Team']);
-    $zuluTeam->members()->attach($user, ['role' => TeamRole::Owner->value]);
+    attachMember($user, $zuluTeam, TeamRole::Owner);
 
     $alphaTeam = Team::factory()->create(['name' => 'Alpha Team']);
-    $alphaTeam->members()->attach($user, ['role' => TeamRole::Owner->value]);
+    attachMember($user, $alphaTeam, TeamRole::Owner);
 
     $betaTeam = Team::factory()->create(['name' => 'Beta Team']);
-    $betaTeam->members()->attach($user, ['role' => TeamRole::Owner->value]);
+    attachMember($user, $betaTeam, TeamRole::Owner);
 
     $user->update(['current_team_id' => $zuluTeam->id]);
 
@@ -172,7 +172,7 @@ test('deleting current team falls back to personal team when alphabetically firs
     $user = User::factory()->create();
     $personalTeam = $user->personalTeam();
     $team = Team::factory()->create(['name' => 'Zulu Team']);
-    $team->members()->attach($user, ['role' => TeamRole::Owner->value]);
+    attachMember($user, $team, TeamRole::Owner);
 
     $user->update(['current_team_id' => $team->id]);
 
@@ -195,7 +195,7 @@ test('deleting non current team leaves current team unchanged', function () {
     $user = User::factory()->create();
     $personalTeam = $user->personalTeam();
     $team = Team::factory()->create();
-    $team->members()->attach($user, ['role' => TeamRole::Owner->value]);
+    attachMember($user, $team, TeamRole::Owner);
 
     $user->update(['current_team_id' => $personalTeam->id]);
 
@@ -219,8 +219,8 @@ test('deleting team switches other affected users to their personal team', funct
     $member = User::factory()->create();
 
     $team = Team::factory()->create();
-    $team->members()->attach($owner, ['role' => TeamRole::Owner->value]);
-    $team->members()->attach($member, ['role' => TeamRole::Member->value]);
+    attachMember($owner, $team, TeamRole::Owner);
+    attachMember($member, $team, TeamRole::Member);
 
     $owner->update(['current_team_id' => $team->id]);
     $member->update(['current_team_id' => $team->id]);
@@ -260,8 +260,8 @@ test('teams cannot be deleted by non owners', function () {
     $member = User::factory()->create();
     $team = Team::factory()->create();
 
-    $team->members()->attach($owner, ['role' => TeamRole::Owner->value]);
-    $team->members()->attach($member, ['role' => TeamRole::Member->value]);
+    attachMember($owner, $team, TeamRole::Owner);
+    attachMember($member, $team, TeamRole::Member);
 
     $response = $this
         ->actingAs($member)
@@ -276,7 +276,7 @@ test('users can switch teams', function () {
     $user = User::factory()->create();
     $team = Team::factory()->create();
 
-    $team->members()->attach($user, ['role' => TeamRole::Member->value]);
+    attachMember($user, $team, TeamRole::Member);
 
     $response = $this
         ->actingAs($user)

@@ -48,9 +48,9 @@ class UserFactory extends Factory
                 'name' => $user->name."'s Team",
             ]);
 
-            $team->members()->attach($user, [
-                'role' => TeamRole::Owner->value,
-            ]);
+            $team->members()->attach($user);
+
+            $user->withPermissionTeam($team->id, fn () => $user->assignRole(TeamRole::Owner->value));
 
             $user->switchTeam($team);
         });

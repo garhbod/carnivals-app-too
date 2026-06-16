@@ -8,6 +8,7 @@ use App\Enums\TeamPermission;
 use App\Enums\TeamRole;
 use App\Models\Membership;
 use App\Models\Team;
+use App\Models\User;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -18,6 +19,27 @@ use Illuminate\Support\Facades\URL;
 trait HasTeams
 {
     /**
+     * Execute a callback with a temporary permission team context.
+     *
+     * @template T
+     *
+     * @param  callable(): T  $callback
+     * @return T
+     */
+    public function withPermissionTeam(int|string $teamId, callable $callback): mixed
+    {
+        $previousTeamId = getPermissionsTeamId();
+
+        setPermissionsTeamId($teamId);
+
+        try {
+            return $callback();
+        } finally {
+            setPermissionsTeamId($previousTeamId);
+        }
+    }
+
+    /**
      * Get all of the teams the user belongs to.
      *
      * @return BelongsToMany<Team, $this>
@@ -25,7 +47,6 @@ trait HasTeams
     public function teams(): BelongsToMany
     {
         return $this->belongsToMany(Team::class, 'team_members', 'user_id', 'team_id')
-            ->withPivot(['role'])
             ->withTimestamps();
     }
 
@@ -43,7 +64,15 @@ trait HasTeams
             'id',
             'id',
             'team_id',
-        )->where('team_members.role', TeamRole::Owner->value);
+        )->whereIn('team_members.team_id', function ($query) {
+            $query->select('model_has_roles.team_id')
+                ->from('model_has_roles')
+                ->join('roles', 'roles.id', '=', 'model_has_roles.role_id')
+                ->where('model_has_roles.model_id', $this->id)
+                ->where('model_has_roles.model_type', User::class)
+                ->where('roles.name', 'owner')
+                ->whereNull('roles.team_id');
+        });
     }
 
     /**
@@ -118,14 +147,15 @@ trait HasTeams
     }
 
     /**
-     * Get the user's role on the given team.
+     * Get the user's role on the given team via laravel-permission.
      */
     public function teamRole(Team $team): ?TeamRole
     {
-        return $this->teamMemberships()
-            ->where('team_id', $team->id)
-            ->first()
-            ?->role;
+        return $this->withPermissionTeam($team->id, function () {
+            $roleName = $this->getRoleNames()->first();
+
+            return $roleName ? TeamRole::tryFrom($roleName) : null;
+        });
     }
 
     /**
@@ -165,17 +195,17 @@ trait HasTeams
      */
     public function toTeamPermissions(Team $team): TeamPermissions
     {
-        $role = $this->teamRole($team);
-
-        return new TeamPermissions(
-            canUpdateTeam: $role?->hasPermission(TeamPermission::UpdateTeam) ?? false,
-            canDeleteTeam: $role?->hasPermission(TeamPermission::DeleteTeam) ?? false,
-            canAddMember: $role?->hasPermission(TeamPermission::AddMember) ?? false,
-            canUpdateMember: $role?->hasPermission(TeamPermission::UpdateMember) ?? false,
-            canRemoveMember: $role?->hasPermission(TeamPermission::RemoveMember) ?? false,
-            canCreateInvitation: $role?->hasPermission(TeamPermission::CreateInvitation) ?? false,
-            canCancelInvitation: $role?->hasPermission(TeamPermission::CancelInvitation) ?? false,
-        );
+        return $this->withPermissionTeam($team->id, function () {
+            return new TeamPermissions(
+                canUpdateTeam: $this->hasPermissionTo(TeamPermission::UpdateTeam->value),
+                canDeleteTeam: $this->hasPermissionTo(TeamPermission::DeleteTeam->value),
+                canAddMember: $this->hasPermissionTo(TeamPermission::AddMember->value),
+                canUpdateMember: $this->hasPermissionTo(TeamPermission::UpdateMember->value),
+                canRemoveMember: $this->hasPermissionTo(TeamPermission::RemoveMember->value),
+                canCreateInvitation: $this->hasPermissionTo(TeamPermission::CreateInvitation->value),
+                canCancelInvitation: $this->hasPermissionTo(TeamPermission::CancelInvitation->value),
+            );
+        });
     }
 
     public function fallbackTeam(?Team $excluding = null): ?Team
@@ -187,10 +217,12 @@ trait HasTeams
     }
 
     /**
-     * Determine if the user has the given permission on the team.
+     * Determine if the user has the given permission on the team via laravel-permission.
      */
     public function hasTeamPermission(Team $team, TeamPermission $permission): bool
     {
-        return $this->teamRole($team)?->hasPermission($permission) ?? false;
+        return $this->withPermissionTeam($team->id, function () use ($permission) {
+            return $this->hasPermissionTo($permission->value);
+        });
     }
 }

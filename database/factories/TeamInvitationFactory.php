@@ -23,7 +23,7 @@ class TeamInvitationFactory extends Factory
         return [
             'team_id' => Team::factory(),
             'email' => fake()->unique()->safeEmail(),
-            'role' => TeamRole::Member,
+            'intended_role' => TeamRole::Member->value,
             'invited_by' => User::factory(),
             'expires_at' => null,
             'accepted_at' => null,

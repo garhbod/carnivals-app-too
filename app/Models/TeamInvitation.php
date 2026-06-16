@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Str;
 
-#[Fillable(['team_id', 'email', 'role', 'invited_by', 'expires_at', 'accepted_at'])]
+#[Fillable(['team_id', 'email', 'intended_role', 'invited_by', 'expires_at', 'accepted_at'])]
 class TeamInvitation extends Model
 {
     /** @use HasFactory<TeamInvitationFactory> */
@@ -75,6 +75,14 @@ class TeamInvitation extends Model
     }
 
     /**
+     * Get the intended role as a TeamRole enum.
+     */
+    public function intendedRole(): ?TeamRole
+    {
+        return $this->intended_role ? TeamRole::from($this->intended_role) : null;
+    }
+
+    /**
      * Get the attributes that should be cast.
      *
      * @return array<string, string>
@@ -82,7 +90,6 @@ class TeamInvitation extends Model
     protected function casts(): array
     {
         return [
-            'role' => TeamRole::class,
             'expires_at' => 'datetime',
             'accepted_at' => 'datetime',
         ];

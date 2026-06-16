@@ -20,12 +20,11 @@ class TeamMemberController extends Controller
     {
         Gate::authorize('updateMember', $team);
 
+        abort_unless($team->members()->where('user_id', $user->id)->exists(), 404);
+
         $newRole = TeamRole::from($request->validated('role'));
 
-        $team->memberships()
-            ->where('user_id', $user->id)
-            ->firstOrFail()
-            ->update(['role' => $newRole]);
+        $user->withPermissionTeam($team->id, fn () => $user->syncRoles([$newRole->value]));
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Member role updated.')]);
 
@@ -39,7 +38,11 @@ class TeamMemberController extends Controller
     {
         Gate::authorize('removeMember', $team);
 
+        abort_unless($team->members()->where('user_id', $user->id)->exists(), 404);
+
         abort_if($team->owner()?->is($user), 403, __('The team owner cannot be removed.'));
+
+        $user->withPermissionTeam($team->id, fn () => $user->syncRoles([]));
 
         $team->memberships()
             ->where('user_id', $user->id)

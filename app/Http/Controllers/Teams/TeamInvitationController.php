@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers\Teams;
 
-use App\Enums\TeamRole;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Teams\AcceptTeamInvitationRequest;
 use App\Http\Requests\Teams\CreateTeamInvitationRequest;
@@ -26,7 +25,7 @@ class TeamInvitationController extends Controller
 
         $invitation = $team->invitations()->create([
             'email' => $request->validated('email'),
-            'role' => TeamRole::from($request->validated('role')),
+            'intended_role' => $request->validated('role'),
             'invited_by' => $request->user()->id,
             'expires_at' => now()->addDays(3),
         ]);
@@ -66,9 +65,10 @@ class TeamInvitationController extends Controller
             $team = $invitation->team;
 
             $team->memberships()->firstOrCreate(
-                ['user_id' => $user->id],
-                ['role' => $invitation->role],
+                ['team_id' => $team->id, 'user_id' => $user->id],
             );
+
+            $user->withPermissionTeam($team->id, fn () => $user->assignRole($invitation->intendedRole()->value));
 
             $invitation->update(['accepted_at' => now()]);
 

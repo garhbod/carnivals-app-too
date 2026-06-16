@@ -56,22 +56,26 @@ class TeamController extends Controller
                 'slug' => $team->slug,
                 'isPersonal' => $team->is_personal,
             ],
-            'members' => $team->members()->get()->map(fn ($member) => [
-                'id' => $member->id,
-                'name' => $member->name,
-                'email' => $member->email,
-                'avatar' => $member->avatar ?? null,
-                'role' => $member->pivot->role->value,
-                'role_label' => $member->pivot->role->label(),
-            ]),
+            'members' => $team->members()->get()->map(function (User $member) use ($team) {
+                $role = $member->teamRole($team);
+
+                return [
+                    'id' => $member->id,
+                    'name' => $member->name,
+                    'email' => $member->email,
+                    'avatar' => $member->avatar ?? null,
+                    'role' => $role?->value,
+                    'role_label' => $role?->label(),
+                ];
+            }),
             'invitations' => $team->invitations()
                 ->whereNull('accepted_at')
                 ->get()
                 ->map(fn ($invitation) => [
                     'code' => $invitation->code,
                     'email' => $invitation->email,
-                    'role' => $invitation->role->value,
-                    'role_label' => $invitation->role->label(),
+                    'role' => $invitation->intended_role,
+                    'role_label' => $invitation->intendedRole()?->label(),
                     'created_at' => $invitation->created_at->toISOString(),
                 ]),
             'permissions' => $user->toTeamPermissions($team),

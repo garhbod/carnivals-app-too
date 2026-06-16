@@ -12,7 +12,7 @@ test('team invitations can be created', function () {
     $owner = User::factory()->create();
     $team = Team::factory()->create();
 
-    $team->members()->attach($owner, ['role' => TeamRole::Owner->value]);
+    attachMember($owner, $team, TeamRole::Owner);
 
     $response = $this
         ->actingAs($owner)
@@ -26,7 +26,7 @@ test('team invitations can be created', function () {
     $this->assertDatabaseHas('team_invitations', [
         'team_id' => $team->id,
         'email' => 'invited@example.com',
-        'role' => TeamRole::Member->value,
+        'intended_role' => TeamRole::Member->value,
     ]);
 });
 
@@ -37,8 +37,8 @@ test('team invitations can be created by admins', function () {
     $admin = User::factory()->create();
     $team = Team::factory()->create();
 
-    $team->members()->attach($owner, ['role' => TeamRole::Owner->value]);
-    $team->members()->attach($admin, ['role' => TeamRole::Admin->value]);
+    attachMember($owner, $team, TeamRole::Owner);
+    attachMember($admin, $team, TeamRole::Admin);
 
     $response = $this
         ->actingAs($admin)
@@ -57,8 +57,8 @@ test('existing team members cannot be invited', function () {
     $member = User::factory()->create(['email' => 'member@example.com']);
     $team = Team::factory()->create();
 
-    $team->members()->attach($owner, ['role' => TeamRole::Owner->value]);
-    $team->members()->attach($member, ['role' => TeamRole::Member->value]);
+    attachMember($owner, $team, TeamRole::Owner);
+    attachMember($member, $team, TeamRole::Member);
 
     $response = $this
         ->actingAs($owner)
@@ -75,7 +75,7 @@ test('duplicate invitations cannot be created', function () {
 
     $owner = User::factory()->create();
     $team = Team::factory()->create();
-    $team->members()->attach($owner, ['role' => TeamRole::Owner->value]);
+    attachMember($owner, $team, TeamRole::Owner);
 
     TeamInvitation::factory()->create([
         'team_id' => $team->id,
@@ -98,8 +98,8 @@ test('team invitations cannot be created by members', function () {
     $member = User::factory()->create();
     $team = Team::factory()->create();
 
-    $team->members()->attach($owner, ['role' => TeamRole::Owner->value]);
-    $team->members()->attach($member, ['role' => TeamRole::Member->value]);
+    attachMember($owner, $team, TeamRole::Owner);
+    attachMember($member, $team, TeamRole::Member);
 
     $response = $this
         ->actingAs($member)
@@ -115,7 +115,7 @@ test('team invitations can be cancelled by owners', function () {
     $owner = User::factory()->create();
     $team = Team::factory()->create();
 
-    $team->members()->attach($owner, ['role' => TeamRole::Owner->value]);
+    attachMember($owner, $team, TeamRole::Owner);
 
     $invitation = TeamInvitation::factory()->create([
         'team_id' => $team->id,
@@ -138,12 +138,12 @@ test('team invitations can be accepted', function () {
     $invitedUser = User::factory()->create(['email' => 'invited@example.com']);
     $team = Team::factory()->create();
 
-    $team->members()->attach($owner, ['role' => TeamRole::Owner->value]);
+    attachMember($owner, $team, TeamRole::Owner);
 
     $invitation = TeamInvitation::factory()->create([
         'team_id' => $team->id,
         'email' => 'invited@example.com',
-        'role' => TeamRole::Member,
+        'intended_role' => TeamRole::Member->value,
         'invited_by' => $owner->id,
     ]);
 
@@ -162,7 +162,7 @@ test('team invitations cannot be accepted by uninvited user', function () {
     $uninvitedUser = User::factory()->create(['email' => 'uninvited@example.com']);
     $team = Team::factory()->create();
 
-    $team->members()->attach($owner, ['role' => TeamRole::Owner->value]);
+    attachMember($owner, $team, TeamRole::Owner);
 
     $invitation = TeamInvitation::factory()->create([
         'team_id' => $team->id,
@@ -184,7 +184,7 @@ test('expired invitations cannot be accepted', function () {
     $invitedUser = User::factory()->create(['email' => 'invited@example.com']);
     $team = Team::factory()->create();
 
-    $team->members()->attach($owner, ['role' => TeamRole::Owner->value]);
+    attachMember($owner, $team, TeamRole::Owner);
 
     $invitation = TeamInvitation::factory()->expired()->create([
         'team_id' => $team->id,

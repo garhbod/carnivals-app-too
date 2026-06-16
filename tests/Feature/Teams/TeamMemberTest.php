@@ -9,8 +9,8 @@ test('team member roles can be updated by owners', function () {
     $member = User::factory()->create();
     $team = Team::factory()->create();
 
-    $team->members()->attach($owner, ['role' => TeamRole::Owner->value]);
-    $team->members()->attach($member, ['role' => TeamRole::Member->value]);
+    attachMember($owner, $team, TeamRole::Owner);
+    attachMember($member, $team, TeamRole::Member);
 
     $response = $this
         ->actingAs($owner)
@@ -20,7 +20,7 @@ test('team member roles can be updated by owners', function () {
 
     $response->assertRedirect(route('teams.edit', $team));
 
-    expect($team->members()->where('user_id', $member->id)->first()->pivot->role->value)->toEqual(TeamRole::Admin->value);
+    expect($member->fresh()->teamRole($team)->value)->toEqual(TeamRole::Admin->value);
 });
 
 test('team member roles cannot be updated by non owners', function () {
@@ -29,9 +29,9 @@ test('team member roles cannot be updated by non owners', function () {
     $member = User::factory()->create();
     $team = Team::factory()->create();
 
-    $team->members()->attach($owner, ['role' => TeamRole::Owner->value]);
-    $team->members()->attach($admin, ['role' => TeamRole::Admin->value]);
-    $team->members()->attach($member, ['role' => TeamRole::Member->value]);
+    attachMember($owner, $team, TeamRole::Owner);
+    attachMember($admin, $team, TeamRole::Admin);
+    attachMember($member, $team, TeamRole::Member);
 
     $response = $this
         ->actingAs($admin)
@@ -47,8 +47,8 @@ test('team members can be removed by owners', function () {
     $member = User::factory()->create();
     $team = Team::factory()->create();
 
-    $team->members()->attach($owner, ['role' => TeamRole::Owner->value]);
-    $team->members()->attach($member, ['role' => TeamRole::Member->value]);
+    attachMember($owner, $team, TeamRole::Owner);
+    attachMember($member, $team, TeamRole::Member);
 
     $response = $this
         ->actingAs($owner)
@@ -65,9 +65,9 @@ test('team members cannot be removed by non owners', function () {
     $member = User::factory()->create();
     $team = Team::factory()->create();
 
-    $team->members()->attach($owner, ['role' => TeamRole::Owner->value]);
-    $team->members()->attach($admin, ['role' => TeamRole::Admin->value]);
-    $team->members()->attach($member, ['role' => TeamRole::Member->value]);
+    attachMember($owner, $team, TeamRole::Owner);
+    attachMember($admin, $team, TeamRole::Admin);
+    attachMember($member, $team, TeamRole::Member);
 
     $response = $this
         ->actingAs($admin)
@@ -80,7 +80,7 @@ test('team owner cannot be removed', function () {
     $owner = User::factory()->create();
     $team = Team::factory()->create();
 
-    $team->members()->attach($owner, ['role' => TeamRole::Owner->value]);
+    attachMember($owner, $team, TeamRole::Owner);
 
     $response = $this
         ->actingAs($owner)
@@ -96,8 +96,8 @@ test('team member role cannot be set to owner', function () {
     $member = User::factory()->create();
     $team = Team::factory()->create();
 
-    $team->members()->attach($owner, ['role' => TeamRole::Owner->value]);
-    $team->members()->attach($member, ['role' => TeamRole::Member->value]);
+    attachMember($owner, $team, TeamRole::Owner);
+    attachMember($member, $team, TeamRole::Member);
 
     $response = $this
         ->actingAs($owner)
@@ -107,7 +107,7 @@ test('team member role cannot be set to owner', function () {
 
     $response->assertSessionHasErrors('role');
 
-    expect($team->members()->where('user_id', $member->id)->first()->pivot->role->value)->toEqual(TeamRole::Member->value);
+    expect($member->fresh()->teamRole($team)->value)->toEqual(TeamRole::Member->value);
 });
 
 test('removed member current team is set to personal team', function () {
@@ -116,8 +116,8 @@ test('removed member current team is set to personal team', function () {
     $personalTeam = $member->personalTeam();
     $team = Team::factory()->create();
 
-    $team->members()->attach($owner, ['role' => TeamRole::Owner->value]);
-    $team->members()->attach($member, ['role' => TeamRole::Member->value]);
+    attachMember($owner, $team, TeamRole::Owner);
+    attachMember($member, $team, TeamRole::Member);
 
     $member->update(['current_team_id' => $team->id]);
 
