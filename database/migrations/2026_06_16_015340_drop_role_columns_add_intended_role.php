@@ -31,6 +31,10 @@ return new class extends Migration
 
     /**
      * Reverse the migrations.
+     *
+     * NOTE: The team_members.role column is re-added empty — original data
+     * is not recoverable on rollback because the column was dropped in
+     * production and roles are now stored in model_has_roles.
      */
     public function down(): void
     {

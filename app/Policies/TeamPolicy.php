@@ -87,4 +87,12 @@ class TeamPolicy
     {
         return ! $team->is_personal && $user->hasTeamPermission($team, TeamPermission::DeleteTeam);
     }
+
+    /**
+     * Determine whether the user can switch to the team.
+     */
+    public function switchTeam(User $user, Team $team): bool
+    {
+        return $user->belongsToTeam($team);
+    }
 }

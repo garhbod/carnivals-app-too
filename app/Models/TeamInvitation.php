@@ -43,7 +43,7 @@ class TeamInvitation extends Model
     /**
      * Get the user who sent the invitation.
      *
-     * @return BelongsTo<Model, $this>
+     * @return BelongsTo<User, $this>
      */
     public function inviter(): BelongsTo
     {
@@ -79,7 +79,7 @@ class TeamInvitation extends Model
      */
     public function intendedRole(): ?TeamRole
     {
-        return $this->intended_role ? TeamRole::from($this->intended_role) : null;
+        return $this->intended_role ? TeamRole::tryFrom($this->intended_role) : null;
     }
 
     /**

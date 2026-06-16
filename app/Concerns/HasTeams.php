@@ -14,6 +14,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\URL;
 
 trait HasTeams
@@ -25,6 +26,13 @@ trait HasTeams
      *
      * @param  callable(): T  $callback
      * @return T
+     *
+     * @note This method mutates global/static state via spatie/laravel-permission's
+     *       setPermissionsTeamId(). Under Laravel Octane, concurrent requests sharing
+     *       the same worker may corrupt each other's team context. This is a known
+     *       limitation of the spatie/laravel-permission package. Avoid using Octane
+     *       in production when this trait is active, or ensure team-scoped queries
+     *       are isolated to synchronous code paths.
      */
     public function withPermissionTeam(int|string $teamId, callable $callback): mixed
     {
@@ -70,6 +78,7 @@ trait HasTeams
                 ->join('roles', 'roles.id', '=', 'model_has_roles.role_id')
                 ->where('model_has_roles.model_id', $this->id)
                 ->where('model_has_roles.model_type', User::class)
+                ->whereNotNull('model_has_roles.team_id')
                 ->where('roles.name', 'owner')
                 ->whereNull('roles.team_id');
         });
@@ -159,15 +168,87 @@ trait HasTeams
     }
 
     /**
+     * Batch-load team roles for a set of members on a single team.
+     *
+     * Returns [user_id => TeamRole] for all given members.
+     *
+     * @param  Collection<int, User>  $members
+     * @return array<int, TeamRole>
+     */
+    public function bulkTeamRoles(Team $team, Collection $members): array
+    {
+        $memberIds = $members->pluck('id');
+
+        if ($memberIds->isEmpty()) {
+            return [];
+        }
+
+        $roleRows = DB::table('model_has_roles')
+            ->join('roles', 'roles.id', '=', 'model_has_roles.role_id')
+            ->where('model_has_roles.team_id', $team->id)
+            ->where('model_has_roles.model_type', User::class)
+            ->whereIn('model_has_roles.model_id', $memberIds)
+            ->select('model_has_roles.model_id as user_id', 'roles.name as role_name')
+            ->get();
+
+        $roleMap = [];
+        foreach ($roleRows as $row) {
+            $role = TeamRole::tryFrom($row->role_name);
+            if ($role !== null) {
+                $roleMap[$row->user_id] = $role;
+            }
+        }
+
+        return $roleMap;
+    }
+
+    /**
+     * Batch-load team roles for the current user across multiple teams.
+     *
+     * Returns [team_id => TeamRole].
+     *
+     * @param  Collection<int, Team>  $teams
+     * @return array<int, TeamRole>
+     */
+    public function bulkTeamRolesForUser(Collection $teams): array
+    {
+        $teamIds = $teams->pluck('id');
+
+        if ($teamIds->isEmpty()) {
+            return [];
+        }
+
+        $roleRows = DB::table('model_has_roles')
+            ->join('roles', 'roles.id', '=', 'model_has_roles.role_id')
+            ->where('model_has_roles.model_id', $this->id)
+            ->where('model_has_roles.model_type', User::class)
+            ->whereIn('model_has_roles.team_id', $teamIds)
+            ->select('model_has_roles.team_id', 'roles.name as role_name')
+            ->get();
+
+        $roleMap = [];
+        foreach ($roleRows as $row) {
+            $role = TeamRole::tryFrom($row->role_name);
+            if ($role !== null) {
+                $roleMap[$row->team_id] = $role;
+            }
+        }
+
+        return $roleMap;
+    }
+
+    /**
      * Get the user's teams as a collection of UserTeam objects.
      *
      * @return Collection<int, UserTeam>
      */
     public function toUserTeams(bool $includeCurrent = false): Collection
     {
-        return $this->teams()
-            ->get()
-            ->map(fn (Team $team) => ! $includeCurrent && $this->isCurrentTeam($team) ? null : $this->toUserTeam($team))
+        $teams = $this->teams()->get();
+        $roleMap = $this->bulkTeamRolesForUser($teams);
+
+        return $teams
+            ->map(fn (Team $team) => ! $includeCurrent && $this->isCurrentTeam($team) ? null : $this->toUserTeamFromRole($team, $roleMap[$team->id] ?? null))
             ->filter()
             ->values();
     }
@@ -179,6 +260,22 @@ trait HasTeams
     {
         $role = $this->teamRole($team);
 
+        return new UserTeam(
+            id: $team->id,
+            name: $team->name,
+            slug: $team->slug,
+            isPersonal: $team->is_personal,
+            role: $role?->value,
+            roleLabel: $role?->label(),
+            isCurrent: $this->isCurrentTeam($team),
+        );
+    }
+
+    /**
+     * Get the user's team as a UserTeam object using a pre-loaded role.
+     */
+    public function toUserTeamFromRole(Team $team, ?TeamRole $role): UserTeam
+    {
         return new UserTeam(
             id: $team->id,
             name: $team->name,

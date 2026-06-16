@@ -49,6 +49,9 @@ class TeamController extends Controller
     {
         $user = $request->user();
 
+        $members = $team->members()->get();
+        $roleMap = $user->bulkTeamRoles($team, $members);
+
         return Inertia::render('teams/Edit', [
             'team' => [
                 'id' => $team->id,
@@ -56,8 +59,8 @@ class TeamController extends Controller
                 'slug' => $team->slug,
                 'isPersonal' => $team->is_personal,
             ],
-            'members' => $team->members()->get()->map(function (User $member) use ($team) {
-                $role = $member->teamRole($team);
+            'members' => $members->map(function (User $member) use ($roleMap) {
+                $role = $roleMap[$member->id] ?? null;
 
                 return [
                     'id' => $member->id,
@@ -108,7 +111,7 @@ class TeamController extends Controller
      */
     public function switch(Request $request, Team $team): RedirectResponse
     {
-        abort_unless($request->user()->belongsToTeam($team), 403);
+        Gate::authorize('switchTeam', $team);
 
         $request->user()->switchTeam($team);
 
@@ -126,9 +129,15 @@ class TeamController extends Controller
             : null;
 
         DB::transaction(function () use ($user, $team) {
-            User::where('current_team_id', $team->id)
+            $affectedUserIds = User::where('current_team_id', $team->id)
                 ->where('id', '!=', $user->id)
-                ->each(fn (User $affectedUser) => $affectedUser->switchTeam($affectedUser->personalTeam()));
+                ->pluck('id');
+
+            User::whereIn('id', $affectedUserIds)
+                ->with('teams')
+                ->each(fn (User $affectedUser) => $affectedUser->switchTeam(
+                    $affectedUser->teams->firstWhere('is_personal', true)
+                ));
 
             $team->invitations()->delete();
             $team->memberships()->delete();

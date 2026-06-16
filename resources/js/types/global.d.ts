@@ -1,5 +1,6 @@
 import type { Auth } from '@/types/auth';
 import type { Team, TeamPermissions, TeamRole } from '@/types/teams';
+import type { Router, Page, createHeadManager } from '@inertiajs/core';
 
 // Extend ImportMeta interface for Vite...
 declare module 'vite/client' {

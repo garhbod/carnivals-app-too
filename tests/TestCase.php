@@ -32,14 +32,16 @@ abstract class TestCase extends BaseTestCase
     {
         Permission::unguard(true);
 
-        foreach (TeamPermission::cases() as $permission) {
-            Permission::firstOrCreate([
-                'name' => $permission->value,
-                'guard_name' => 'web',
-            ]);
+        try {
+            foreach (TeamPermission::cases() as $permission) {
+                Permission::firstOrCreate([
+                    'name' => $permission->value,
+                    'guard_name' => 'web',
+                ]);
+            }
+        } finally {
+            Permission::unguard(false);
         }
-
-        Permission::unguard(false);
 
         foreach (TeamRole::cases() as $teamRole) {
             $role = Role::firstOrCreate([
