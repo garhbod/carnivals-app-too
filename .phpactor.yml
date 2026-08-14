@@ -1,0 +1,11 @@
+# .phpactor.yml
+
+# Phpactor installed via flox
+
+# 1. Strict Analysis via Larastan
+language_server_phpstan.enabled: true
+language_server_phpstan.bin: "vendor/bin/phpstan"
+
+# 2. Instant formatting via Pint
+language_server_php_cs_fixer.enabled: true
+language_server_php_cs_fixer.bin: "vendor/bin/pint"

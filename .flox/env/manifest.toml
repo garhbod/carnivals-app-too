@@ -35,6 +35,9 @@ zlib.pkg-path = "php84Extensions.zlib"
 sockets.pkg-path = "php84Extensions.sockets"
 exif.pkg-path = "php84Extensions.exif"
 caddy.pkg-path = "caddy"
+posix.pkg-path = "php84Extensions.posix"
+pcntl.pkg-path = "php84Extensions.pcntl"
+phpactor.pkg-path = "phpactor"
 
 
 ## Environment Variables ---------------------------------------------
