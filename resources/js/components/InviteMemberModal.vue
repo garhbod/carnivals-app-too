@@ -21,11 +21,12 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
-import { store as storeInvitation } from '@/routes/teams/invitations';
-import type { RoleOption, Team } from '@/types';
+import { useTenantLabels } from '@/composables/useTenantLabels';
+import { store as storeInvitation } from '@/routes/tenants/invitations';
+import type { RoleOption, Tenant } from '@/types';
 
 type Props = {
-    team: Team;
+    tenant: Tenant;
     availableRoles: RoleOption[];
     open: boolean;
 };
@@ -35,6 +36,7 @@ const emit = defineEmits<{
     'update:open': [value: boolean];
 }>();
 
+const labels = useTenantLabels();
 const inviteRole = ref('member');
 const formKey = ref(0);
 
@@ -53,15 +55,15 @@ function handleOpenChange(value: boolean) {
         <DialogContent>
             <Form
                 :key="formKey"
-                v-bind="storeInvitation.form(props.team.slug)"
+                v-bind="storeInvitation.form(props.tenant.slug)"
                 class="space-y-6"
                 v-slot="{ errors, processing }"
                 @success="emit('update:open', false)"
             >
                 <DialogHeader>
-                    <DialogTitle>Invite a team member</DialogTitle>
+                    <DialogTitle>Invite a {{ labels.singular_lower }} member</DialogTitle>
                     <DialogDescription>
-                        Send an invitation to join this team.
+                        Send an invitation to join this {{ labels.singular_lower }}.
                     </DialogDescription>
                 </DialogHeader>
 

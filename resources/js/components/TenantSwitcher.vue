@@ -2,7 +2,7 @@
 import { router, usePage } from '@inertiajs/vue3';
 import { Check, ChevronsUpDown, Plus, Users } from '@lucide/vue';
 import { computed, onMounted, onUnmounted, ref } from 'vue';
-import CreateTeamModal from '@/components/CreateTeamModal.vue';
+import CreateTenantModal from '@/components/CreateTenantModal.vue';
 import { Button } from '@/components/ui/button';
 import {
     DropdownMenu,
@@ -12,8 +12,9 @@ import {
     DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { switchMethod } from '@/routes/teams';
-import type { Team } from '@/types';
+import { useTenantLabels } from '@/composables/useTenantLabels';
+import { switchMethod } from '@/routes/tenants';
+import type { Tenant } from '@/types';
 
 const props = withDefaults(
     defineProps<{
@@ -25,6 +26,7 @@ const props = withDefaults(
 );
 
 const page = usePage();
+const labels = useTenantLabels();
 const isMobile = ref(false);
 let mediaQuery: MediaQueryList | null = null;
 const updateIsMobile = () => {
@@ -33,14 +35,14 @@ const updateIsMobile = () => {
     }
 };
 
-const currentTeam = computed(() => page.props.currentTeam);
-const teams = computed(() => page.props.teams ?? []);
+const currentTenant = computed(() => page.props.currentTenant);
+const tenants = computed(() => page.props.tenants ?? []);
 const menuContentClass = computed(() =>
     props.inHeader
         ? 'w-56'
         : 'w-(--reka-dropdown-menu-trigger-width) min-w-56 rounded-lg',
 );
-const teamItemClass = computed(() =>
+const tenantItemClass = computed(() =>
     props.inHeader ? 'cursor-pointer gap-2' : 'cursor-pointer gap-2 p-2',
 );
 const checkIconClass = computed(() =>
@@ -48,22 +50,22 @@ const checkIconClass = computed(() =>
 );
 const plusIconClass = computed(() => (props.inHeader ? 'size-4' : 'h-4 w-4'));
 
-const switchTeam = (team: Team) => {
-    const previousTeamSlug = currentTeam.value?.slug;
+const switchTenant = (tenant: Tenant) => {
+    const previousTenantSlug = currentTenant.value?.slug;
 
-    router.visit(switchMethod(team.slug), {
+    router.visit(switchMethod(tenant.slug), {
         onFinish: () => {
-            if (!previousTeamSlug || typeof window === 'undefined') {
+            if (!previousTenantSlug || typeof window === 'undefined') {
                 router.reload();
 
                 return;
             }
 
             const currentUrl = `${window.location.pathname}${window.location.search}${window.location.hash}`;
-            const segment = `/${previousTeamSlug}`;
+            const segment = `/${previousTenantSlug}`;
 
             if (currentUrl.includes(segment)) {
-                router.visit(currentUrl.replace(segment, `/${team.slug}`), {
+                router.visit(currentUrl.replace(segment, `/${tenant.slug}`), {
                     replace: true,
                 });
 
@@ -90,7 +92,7 @@ onUnmounted(() => {
     <DropdownMenu>
         <DropdownMenuTrigger as-child>
             <Button
-                data-test="team-switcher-trigger"
+                data-test="tenant-switcher-trigger"
                 variant="ghost"
                 :class="
                     props.inHeader
@@ -119,7 +121,7 @@ onUnmounted(() => {
                                 : 'truncate font-semibold'
                         "
                     >
-                        {{ currentTeam?.name ?? 'Select team' }}
+                        {{ currentTenant?.name ?? `Select ${labels.singular_lower}` }}
                     </span>
                 </div>
                 <ChevronsUpDown
@@ -139,32 +141,32 @@ onUnmounted(() => {
             :side-offset="props.inHeader ? undefined : 4"
         >
             <DropdownMenuLabel class="text-xs text-muted-foreground">
-                Teams
+                {{ labels.plural }}
             </DropdownMenuLabel>
             <DropdownMenuItem
-                v-for="team in teams"
-                :key="team.id"
-                data-test="team-switcher-item"
-                :class="teamItemClass"
-                @click="switchTeam(team)"
+                v-for="tenant in tenants"
+                :key="tenant.id"
+                data-test="tenant-switcher-item"
+                :class="tenantItemClass"
+                @click="switchTenant(tenant)"
             >
-                {{ team.name }}
+                {{ tenant.name }}
                 <Check
-                    v-if="currentTeam?.id === team.id"
+                    v-if="currentTenant?.id === tenant.id"
                     :class="checkIconClass"
                 />
             </DropdownMenuItem>
             <DropdownMenuSeparator />
-            <CreateTeamModal>
+            <CreateTenantModal>
                 <DropdownMenuItem
-                    data-test="team-switcher-new-team"
-                    :class="teamItemClass"
+                    data-test="tenant-switcher-new-tenant"
+                    :class="tenantItemClass"
                     @select.prevent
                 >
                     <Plus :class="plusIconClass" />
-                    <span class="text-muted-foreground">New team</span>
+                    <span class="text-muted-foreground">New {{ labels.singular_lower }}</span>
                 </DropdownMenuItem>
-            </CreateTeamModal>
+            </CreateTenantModal>
         </DropdownMenuContent>
     </DropdownMenu>
 </template>

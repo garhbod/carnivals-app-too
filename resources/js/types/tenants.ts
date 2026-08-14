@@ -1,35 +1,35 @@
-export type TeamRole = 'owner' | 'admin' | 'member';
+export type TenantRole = 'owner' | 'admin' | 'member';
 
-export type Team = {
+export type Tenant = {
     id: number;
     name: string;
     slug: string;
     isPersonal: boolean;
-    role?: TeamRole;
+    role?: TenantRole;
     roleLabel?: string;
     isCurrent?: boolean;
 };
 
-export type TeamMember = {
+export type TenantMember = {
     id: number;
     name: string;
     email: string;
     avatar?: string | null;
-    role: TeamRole;
+    role: TenantRole;
     role_label: string;
 };
 
-export type TeamInvitation = {
+export type TenantInvitation = {
     code: string;
     email: string;
-    role: TeamRole;
+    role: TenantRole;
     role_label: string;
     created_at: string;
 };
 
-export type TeamPermissions = {
-    canUpdateTeam: boolean;
-    canDeleteTeam: boolean;
+export type TenantPermissions = {
+    canUpdateTenant: boolean;
+    canDeleteTenant: boolean;
     canAddMember: boolean;
     canUpdateMember: boolean;
     canRemoveMember: boolean;
@@ -38,6 +38,6 @@ export type TeamPermissions = {
 };
 
 export type RoleOption = {
-    value: TeamRole;
+    value: TenantRole;
     label: string;
 };

@@ -11,12 +11,13 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
-import { destroy as destroyMember } from '@/routes/teams/members';
-import type { Team, TeamMember } from '@/types';
+import { useTenantLabels } from '@/composables/useTenantLabels';
+import { destroy as destroyMember } from '@/routes/tenants/members';
+import type { Tenant, TenantMember } from '@/types';
 
 type Props = {
-    team: Team;
-    member: TeamMember | null;
+    tenant: Tenant;
+    member: TenantMember | null;
     open: boolean;
 };
 
@@ -25,6 +26,7 @@ const emit = defineEmits<{
     'update:open': [value: boolean];
 }>();
 
+const labels = useTenantLabels();
 const processing = ref(false);
 
 const removeMember = () => {
@@ -32,7 +34,7 @@ const removeMember = () => {
         return;
     }
 
-    router.visit(destroyMember([props.team.slug, props.member.id]), {
+    router.visit(destroyMember([props.tenant.slug, props.member.id]), {
         onStart: () => (processing.value = true),
         onFinish: () => (processing.value = false),
         onSuccess: () => emit('update:open', false),
@@ -44,10 +46,10 @@ const removeMember = () => {
     <Dialog :open="props.open" @update:open="emit('update:open', $event)">
         <DialogContent>
             <DialogHeader>
-                <DialogTitle>Remove team member</DialogTitle>
+                <DialogTitle>Remove {{ labels.singular_lower }} member</DialogTitle>
                 <DialogDescription>
                     Are you sure you want to remove
-                    <strong>{{ props.member?.name }}</strong> from this team?
+                    <strong>{{ props.member?.name }}</strong> from this {{ labels.singular_lower }}?
                 </DialogDescription>
             </DialogHeader>
 

@@ -15,8 +15,10 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { store } from '@/routes/teams';
+import { useTenantLabels } from '@/composables/useTenantLabels';
+import { store } from '@/routes/tenants';
 
+const labels = useTenantLabels();
 const open = ref(false);
 const formKey = ref(0);
 
@@ -43,19 +45,19 @@ function handleOpenChange(value: boolean) {
                 @success="open = false"
             >
                 <DialogHeader>
-                    <DialogTitle>Create a new team</DialogTitle>
+                    <DialogTitle>Create a new {{ labels.singular_lower }}</DialogTitle>
                     <DialogDescription>
-                        Create a new team to collaborate with others.
+                        Create a new {{ labels.singular_lower }} to collaborate with others.
                     </DialogDescription>
                 </DialogHeader>
 
                 <div class="grid gap-2">
-                    <Label for="name">Team name</Label>
+                    <Label for="name">{{ labels.singular }} name</Label>
                     <Input
                         id="name"
                         name="name"
-                        data-test="create-team-name"
-                        placeholder="My team"
+                        data-test="create-tenant-name"
+                        :placeholder="`My ${labels.singular_lower}`"
                         required
                     />
                     <InputError :message="errors.name" />
@@ -68,10 +70,10 @@ function handleOpenChange(value: boolean) {
 
                     <Button
                         type="submit"
-                        data-test="create-team-submit"
+                        data-test="create-tenant-submit"
                         :disabled="processing"
                     >
-                        Create team
+                        Create {{ labels.singular_lower }}
                     </Button>
                 </DialogFooter>
             </Form>

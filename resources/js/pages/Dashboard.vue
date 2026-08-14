@@ -2,15 +2,15 @@
 import { Head } from '@inertiajs/vue3';
 import PlaceholderPattern from '@/components/PlaceholderPattern.vue';
 import { dashboard } from '@/routes';
-import type { Team } from '@/types';
+import type { Tenant } from '@/types';
 
 defineOptions({
-    layout: (props: { currentTeam?: Team | null }) => ({
+    layout: (props: { currentTenant?: Tenant | null }) => ({
         breadcrumbs: [
             {
                 title: 'Dashboard',
-                href: props.currentTeam
-                    ? dashboard(props.currentTeam.slug)
+                href: props.currentTenant
+                    ? dashboard(props.currentTenant.slug)
                     : '/',
             },
         ],

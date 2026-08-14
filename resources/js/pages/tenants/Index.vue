@@ -1,7 +1,23 @@
+<script lang="ts">
+import { index } from '@/routes/tenants';
+import type { Tenant } from '@/types';
+
+export default {
+    layout: {
+        breadcrumbs: [
+            {
+                title: 'Tenants',
+                href: index(),
+            },
+        ],
+    },
+};
+</script>
+
 <script setup lang="ts">
 import { Head, Link } from '@inertiajs/vue3';
 import { Eye, Pencil, Plus } from '@lucide/vue';
-import CreateTeamModal from '@/components/CreateTeamModal.vue';
+import CreateTenantModal from '@/components/CreateTenantModal.vue';
 import Heading from '@/components/Heading.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -11,103 +27,95 @@ import {
     TooltipProvider,
     TooltipTrigger,
 } from '@/components/ui/tooltip';
-import { edit, index } from '@/routes/teams';
-import type { Team } from '@/types';
+import { useTenantLabels } from '@/composables/useTenantLabels';
+import { edit } from '@/routes/tenants';
+import type { Tenant } from '@/types';
 
 type Props = {
-    teams: Team[];
+    tenants: Tenant[];
 };
 
 defineProps<Props>();
 
-defineOptions({
-    layout: {
-        breadcrumbs: [
-            {
-                title: 'Teams',
-                href: index(),
-            },
-        ],
-    },
-});
+const labels = useTenantLabels();
 </script>
 
 <template>
-    <Head title="Teams" />
+    <Head :title="labels.plural" />
 
-    <h1 class="sr-only">Teams</h1>
+    <h1 class="sr-only">{{ labels.plural }}</h1>
 
     <div class="flex flex-col space-y-6">
         <div class="flex items-center justify-between">
             <Heading
                 variant="small"
-                title="Teams"
-                description="Manage your teams and team memberships"
+                :title="labels.plural"
+                :description="`Manage your ${labels.plural_lower} and ${labels.plural_lower} memberships`"
             />
 
-            <CreateTeamModal>
-                <Button data-test="teams-new-team-button">
-                    <Plus /> New team
+            <CreateTenantModal>
+                <Button data-test="tenants-new-tenant-button">
+                    <Plus /> New {{ labels.singular_lower }}
                 </Button>
-            </CreateTeamModal>
+            </CreateTenantModal>
         </div>
 
         <div class="space-y-3">
             <div
-                v-for="team in teams"
-                :key="team.id"
-                data-test="team-row"
+                v-for="tenant in tenants"
+                :key="tenant.id"
+                data-test="tenant-row"
                 class="flex items-center justify-between rounded-lg border p-4"
             >
                 <div class="flex items-center gap-4">
                     <div>
                         <div class="flex items-center gap-2">
-                            <span class="font-medium">{{ team.name }}</span>
-                            <Badge v-if="team.isPersonal" variant="secondary">
+                            <span class="font-medium">{{ tenant.name }}</span>
+                            <Badge v-if="tenant.isPersonal" variant="secondary">
                                 Personal
                             </Badge>
                         </div>
                         <span class="text-sm text-muted-foreground">
-                            {{ team.roleLabel }}
+                            {{ tenant.roleLabel }}
                         </span>
                     </div>
                 </div>
 
                 <TooltipProvider>
                     <div class="flex items-center gap-2">
-                        <Tooltip v-if="team.role === 'member'">
+                        <Tooltip v-if="tenant.role === 'member'">
                             <TooltipTrigger as-child>
                                 <Button
-                                    data-test="team-view-button"
+                                    data-test="tenant-view-button"
                                     variant="ghost"
                                     size="sm"
                                     as-child
                                 >
-                                    <Link :href="edit(team.slug)">
+                                    <Link :href="edit(tenant.slug)">
                                         <Eye class="h-4 w-4" />
                                     </Link>
                                 </Button>
                             </TooltipTrigger>
                             <TooltipContent>
-                                <p>View team</p>
+                                <p>View {{ labels.singular_lower }}</p>
                             </TooltipContent>
                         </Tooltip>
 
                         <Tooltip v-else>
                             <TooltipTrigger as-child>
                                 <Button
-                                    data-test="team-edit-button"
+                                    data-test="tenant-edit-button"
                                     variant="ghost"
                                     size="sm"
                                     as-child
                                 >
-                                    <Link :href="edit(team.slug)">
+                                    <Link :href="edit(tenant.slug)">
                                         <Pencil class="h-4 w-4" />
                                     </Link>
                                 </Button>
                             </TooltipTrigger>
                             <TooltipContent>
-                                <p>Edit team</p>
+                                <p>Edit {{ labels.singular_lower }}</p>
                             </TooltipContent>
                         </Tooltip>
                     </div>
@@ -115,10 +123,10 @@ defineOptions({
             </div>
 
             <p
-                v-if="teams.length === 0"
+                v-if="tenants.length === 0"
                 class="py-8 text-center text-muted-foreground"
             >
-                You don't belong to any teams yet.
+                You don't belong to any {{ labels.plural_lower }} yet.
             </p>
         </div>
     </div>

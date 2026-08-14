@@ -14,11 +14,12 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { destroy } from '@/routes/teams';
-import type { Team } from '@/types';
+import { useTenantLabels } from '@/composables/useTenantLabels';
+import { destroy } from '@/routes/tenants';
+import type { Tenant } from '@/types';
 
 type Props = {
-    team: Team;
+    tenant: Tenant;
     open: boolean;
 };
 
@@ -27,11 +28,12 @@ const emit = defineEmits<{
     'update:open': [value: boolean];
 }>();
 
+const labels = useTenantLabels();
 const confirmationName = ref('');
 const formKey = ref(0);
 
-const canDeleteTeam = computed(() => {
-    return confirmationName.value === props.team.name;
+const canDeleteTenant = computed(() => {
+    return confirmationName.value === props.tenant.name;
 });
 
 const handleOpenChange = (nextOpen: boolean) => {
@@ -49,7 +51,7 @@ const handleOpenChange = (nextOpen: boolean) => {
         <DialogContent>
             <Form
                 :key="formKey"
-                v-bind="destroy.form(props.team.slug)"
+                v-bind="destroy.form(props.tenant.slug)"
                 class="space-y-6"
                 v-slot="{ errors, processing }"
                 @success="handleOpenChange(false)"
@@ -58,8 +60,8 @@ const handleOpenChange = (nextOpen: boolean) => {
                     <DialogTitle>Are you sure?</DialogTitle>
                     <DialogDescription>
                         This action cannot be undone. This will permanently
-                        delete the team
-                        <strong>"{{ props.team.name }}"</strong>.
+                        delete the {{ labels.singular_lower }}
+                        <strong>"{{ props.tenant.name }}"</strong>.
                     </DialogDescription>
                 </DialogHeader>
 
@@ -67,14 +69,14 @@ const handleOpenChange = (nextOpen: boolean) => {
                     <div class="grid gap-2">
                         <Label for="confirmation-name">
                             Type
-                            <strong>"{{ props.team.name }}"</strong> to confirm
+                            <strong>"{{ props.tenant.name }}"</strong> to confirm
                         </Label>
                         <Input
                             id="confirmation-name"
                             name="name"
-                            data-test="delete-team-name"
+                            data-test="delete-tenant-name"
                             v-model="confirmationName"
-                            placeholder="Enter team name"
+                            :placeholder="`Enter ${labels.singular_lower} name`"
                             autocomplete="off"
                         />
                         <InputError :message="errors.name" />
@@ -87,12 +89,12 @@ const handleOpenChange = (nextOpen: boolean) => {
                     </DialogClose>
 
                     <Button
-                        data-test="delete-team-confirm"
+                        data-test="delete-tenant-confirm"
                         variant="destructive"
                         type="submit"
-                        :disabled="!canDeleteTeam || processing"
+                        :disabled="!canDeleteTenant || processing"
                     >
-                        Delete team
+                        Delete {{ labels.singular_lower }}
                     </Button>
                 </DialogFooter>
             </Form>

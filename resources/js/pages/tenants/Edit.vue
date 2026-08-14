@@ -1,9 +1,29 @@
+<script lang="ts">
+import { edit, index } from '@/routes/tenants';
+import type { Tenant } from '@/types';
+
+export default {
+    layout: (props: { tenant: Tenant }) => ({
+        breadcrumbs: [
+            {
+                title: 'Tenants',
+                href: index(),
+            },
+            {
+                title: props.tenant.name,
+                href: edit(props.tenant.slug),
+            },
+        ],
+    }),
+};
+</script>
+
 <script setup lang="ts">
 import { Form, Head, router } from '@inertiajs/vue3';
 import { ChevronDown, Mail, UserPlus, X } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import CancelInvitationModal from '@/components/CancelInvitationModal.vue';
-import DeleteTeamModal from '@/components/DeleteTeamModal.vue';
+import DeleteTenantModal from '@/components/DeleteTenantModal.vue';
 import Heading from '@/components/Heading.vue';
 import InputError from '@/components/InputError.vue';
 import InviteMemberModal from '@/components/InviteMemberModal.vue';
@@ -26,69 +46,57 @@ import {
     TooltipTrigger,
 } from '@/components/ui/tooltip';
 import { useInitials } from '@/composables/useInitials';
-import { edit, index, update } from '@/routes/teams';
-import { update as updateMember } from '@/routes/teams/members';
+import { useTenantLabels } from '@/composables/useTenantLabels';
+import { update } from '@/routes/tenants';
+import { update as updateMember } from '@/routes/tenants/members';
 import type {
     RoleOption,
-    Team,
-    TeamInvitation,
-    TeamMember,
-    TeamPermissions,
+    Tenant,
+    TenantInvitation,
+    TenantMember,
+    TenantPermissions,
 } from '@/types';
 
 type Props = {
-    team: Team;
-    members: TeamMember[];
-    invitations: TeamInvitation[];
-    permissions: TeamPermissions;
+    tenant: Tenant;
+    members: TenantMember[];
+    invitations: TenantInvitation[];
+    permissions: TenantPermissions;
     availableRoles: RoleOption[];
 };
 
 const props = defineProps<Props>();
 
-defineOptions({
-    layout: (props: { team: Team }) => ({
-        breadcrumbs: [
-            {
-                title: 'Teams',
-                href: index(),
-            },
-            {
-                title: props.team.name,
-                href: edit(props.team.slug),
-            },
-        ],
-    }),
-});
+const labels = useTenantLabels();
 
 const { getInitials } = useInitials();
 
 const inviteDialogOpen = ref(false);
 const deleteDialogOpen = ref(false);
 const removeMemberDialogOpen = ref(false);
-const memberToRemove = ref<TeamMember | null>(null);
+const memberToRemove = ref<TenantMember | null>(null);
 const cancelInvitationDialogOpen = ref(false);
-const invitationToCancel = ref<TeamInvitation | null>(null);
+const invitationToCancel = ref<TenantInvitation | null>(null);
 
 const pageTitle = computed(() =>
-    props.permissions.canUpdateTeam
-        ? `Edit ${props.team.name}`
-        : `View ${props.team.name}`,
+    props.permissions.canUpdateTenant
+        ? `Edit ${props.tenant.name}`
+        : `View ${props.tenant.name}`,
 );
 
-const updateMemberRole = (member: TeamMember, newRole: string) => {
-    router.visit(updateMember([props.team.slug, member.id]), {
+const updateMemberRole = (member: TenantMember, newRole: string) => {
+    router.visit(updateMember([props.tenant.slug, member.id]), {
         data: { role: newRole },
         preserveScroll: true,
     });
 };
 
-const confirmRemoveMember = (member: TeamMember) => {
+const confirmRemoveMember = (member: TenantMember) => {
     memberToRemove.value = member;
     removeMemberDialogOpen.value = true;
 };
 
-const confirmCancelInvitation = (invitation: TeamInvitation) => {
+const confirmCancelInvitation = (invitation: TenantInvitation) => {
     invitationToCancel.value = invitation;
     cancelInvitationDialogOpen.value = true;
 };
@@ -100,26 +108,26 @@ const confirmCancelInvitation = (invitation: TeamInvitation) => {
     <h1 class="sr-only">{{ pageTitle }}</h1>
 
     <div class="flex flex-col space-y-10">
-        <!-- Team Name Section -->
-        <div v-if="permissions.canUpdateTeam" class="space-y-6">
+        <!-- Tenant Name Section -->
+        <div v-if="permissions.canUpdateTenant" class="space-y-6">
             <Heading
                 variant="small"
-                title="Team settings"
-                description="Update your team name and settings"
+                :title="`${labels.singular} settings`"
+                :description="`Update your ${labels.singular_lower} name and settings`"
             />
 
             <Form
-                v-bind="update.form(team.slug)"
+                v-bind="update.form(tenant.slug)"
                 class="space-y-6"
                 v-slot="{ errors, processing }"
             >
                 <div class="grid gap-2">
-                    <Label for="name">Team name</Label>
+                    <Label for="name">{{ labels.singular }} name</Label>
                     <Input
                         id="name"
                         name="name"
-                        data-test="team-name-input"
-                        :default-value="team.name"
+                        data-test="tenant-name-input"
+                        :default-value="tenant.name"
                         required
                     />
                     <InputError :message="errors.name" />
@@ -128,7 +136,7 @@ const confirmCancelInvitation = (invitation: TeamInvitation) => {
                 <div class="flex items-center gap-4">
                     <Button
                         type="submit"
-                        data-test="team-save-button"
+                        data-test="tenant-save-button"
                         :disabled="processing"
                     >
                         Save
@@ -138,7 +146,7 @@ const confirmCancelInvitation = (invitation: TeamInvitation) => {
         </div>
 
         <div v-else class="space-y-6">
-            <Heading variant="small" :title="team.name" />
+            <Heading variant="small" :title="tenant.name" />
         </div>
 
         <!-- Members Section -->
@@ -146,10 +154,10 @@ const confirmCancelInvitation = (invitation: TeamInvitation) => {
             <div class="flex items-center justify-between">
                 <Heading
                     variant="small"
-                    title="Team members"
+                    :title="`${labels.singular} ${labels.members.toLowerCase()}`"
                     :description="
                         permissions.canCreateInvitation
-                            ? 'Manage who belongs to this team'
+                            ? `Manage who belongs to this ${labels.singular_lower}`
                             : ''
                     "
                 />
@@ -308,13 +316,13 @@ const confirmCancelInvitation = (invitation: TeamInvitation) => {
 
         <!-- Danger Zone -->
         <div
-            v-if="permissions.canDeleteTeam && !team.isPersonal"
+            v-if="permissions.canDeleteTenant && !tenant.isPersonal"
             class="space-y-6"
         >
             <Heading
                 variant="small"
-                title="Delete team"
-                description="Permanently delete your team"
+                :title="`Delete ${labels.singular_lower}`"
+                :description="`Permanently delete your ${labels.singular_lower}`"
             />
             <div
                 class="space-y-4 rounded-lg border border-red-100 bg-red-50 p-4 dark:border-red-200/10 dark:bg-red-700/10"
@@ -328,10 +336,10 @@ const confirmCancelInvitation = (invitation: TeamInvitation) => {
                     </p>
                 </div>
                 <Button
-                    data-test="delete-team-button"
+                    data-test="delete-tenant-button"
                     variant="destructive"
                     @click="deleteDialogOpen = true"
-                    >Delete team</Button
+                    >Delete {{ labels.singular_lower }}</Button
                 >
             </div>
         </div>
@@ -339,29 +347,29 @@ const confirmCancelInvitation = (invitation: TeamInvitation) => {
 
     <InviteMemberModal
         v-if="permissions.canCreateInvitation"
-        :team="team"
+        :tenant="tenant"
         :available-roles="availableRoles"
         :open="inviteDialogOpen"
         @update:open="inviteDialogOpen = $event"
     />
 
     <RemoveMemberModal
-        :team="team"
+        :tenant="tenant"
         :member="memberToRemove"
         :open="removeMemberDialogOpen"
         @update:open="removeMemberDialogOpen = $event"
     />
 
     <CancelInvitationModal
-        :team="team"
+        :tenant="tenant"
         :invitation="invitationToCancel"
         :open="cancelInvitationDialogOpen"
         @update:open="cancelInvitationDialogOpen = $event"
     />
 
-    <DeleteTeamModal
-        v-if="permissions.canDeleteTeam && !team.isPersonal"
-        :team="team"
+    <DeleteTenantModal
+        v-if="permissions.canDeleteTenant && !tenant.isPersonal"
+        :tenant="tenant"
         :open="deleteDialogOpen"
         @update:open="deleteDialogOpen = $event"
     />

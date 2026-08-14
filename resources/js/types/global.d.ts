@@ -1,5 +1,5 @@
 import type { Auth } from '@/types/auth';
-import type { Team } from '@/types/teams';
+import type { Tenant } from '@/types/tenants';
 
 // Extend ImportMeta interface for Vite...
 declare module 'vite/client' {
@@ -20,8 +20,16 @@ declare module '@inertiajs/core' {
             name: string;
             auth: Auth;
             sidebarOpen: boolean;
-            currentTeam: Team | null;
-            teams: Team[];
+            currentTenant: Tenant | null;
+            tenants: Tenant[];
+            tenantLabels: {
+                singular: string;
+                plural: string;
+                singular_lower: string;
+                plural_lower: string;
+                possessive: string;
+                members: string;
+            };
             [key: string]: unknown;
         };
     }
