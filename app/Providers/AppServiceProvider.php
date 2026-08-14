@@ -2,11 +2,14 @@
 
 namespace App\Providers;
 
+use App\Multitenancy\SlugPathTenantResolver;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
+use Stancl\Tenancy\Database\Concerns\BelongsToTenant;
+use Stancl\Tenancy\Resolvers\PathTenantResolver;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -15,7 +18,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        $this->app->bind(PathTenantResolver::class, SlugPathTenantResolver::class);
     }
 
     /**
@@ -24,6 +27,10 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         $this->configureDefaults();
+
+        BelongsToTenant::$tenantIdColumn = 'tenant_id';
+
+        PathTenantResolver::$tenantParameterName = 'current_tenant';
     }
 
     /**
