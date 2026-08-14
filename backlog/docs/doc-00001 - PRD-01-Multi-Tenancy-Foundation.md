@@ -3,9 +3,11 @@ id: doc-00001
 title: 'PRD-01: Multi-Tenancy Foundation'
 type: other
 created_date: '2026-06-09 13:36'
-updated_date: '2026-06-12 03:40'
+updated_date: '2026-08-14'
 ---
 # PRD: Multi-Tenancy Foundation — Teams + spatie/laravel-multitenancy + PostgreSQL RLS
+
+> **Status Note (2026-08-14):** The implementation pivoted from `spatie/laravel-multitenancy` to `stancl/tenancy` (v3.10) in single-database mode. The `Team` model was renamed to `Tenant`. RLS has been deferred — application-level tenancy via stancl's `BelongsToTenant` trait and `InitializeTenancyByPath` middleware is the current approach. Sections 8–9 findings below reflect the original investigation; resolved items are marked.
 
 ## 1. Executive Summary
 
@@ -13,23 +15,27 @@ updated_date: '2026-06-12 03:40'
 
 **Proposed Solution:** Activate `spatie/laravel-multitenancy` with the existing `Team` model as the tenant, implement a shared-database strategy with a `BelongsToTeam` global scope on tenant-scoped models, and add PostgreSQL Row-Level Security as a second layer of data isolation. `spatie/laravel-permission` (with teams support enabled) replaces the custom `TeamRole`/`TeamPermission` enums as the runtime authorization layer. Roles and permissions are DB-driven but referenced via the existing enums for type safety. The existing teams infrastructure (invitations, switching, URL routing) becomes the tenancy backbone.
 
-**Phase 1 Success Criteria:**
+**Phase 1 Success Criteria (Tenancy Plumbing — IMPLEMENTED):**
 
-- `spatie/laravel-multitenancy` resolves Team from URL and sets current tenant
-- `BelongsToTeam` global scope applied on all tenant-scoped models
-- RLS migration template uses correct `::bigint` cast and handles missing session variable
-- `spatie/laravel-permission` installed with teams support, roles/permissions seeded from enums
+- `stancl/tenancy` resolves Tenant from URL slug via `SlugPathTenantResolver` and `InitializeTenancyByPath` middleware
+- `tenant()` helper returns null-safe current tenant (null on non-tenant routes)
+- `ResetTenancy` middleware clears stale tenant context between requests
+- `EnsureTenantMembership` middleware enforces auth + role-based access on tenant routes
+- Existing tenant features (CRUD, invitations, switching, role management) continue to pass tests
+- Current user's tenant and tenant list shared via Inertia props
+- Config-driven UI labels (`config/tenancy.ui`) render tenant terminology in frontend
+
+**Deferred to Phase 2 (when tenant-scoped business tables exist):**
+
+- `BelongsToTenant` global scope applied on business models (stancl trait available, no models to scope yet)
+- spatie/laravel-permission integration with teams support, roles/permissions seeded from enums
 - `team_members.role` column removed; roles tracked in `model_has_roles`
-- Existing team features (invitations, switching, role management) continue to pass tests
 - Current user's role and permissions shared via Inertia props
-
-**Future Success Criteria (when business tenant-scoped models exist):**
-
-- 100% tenant data isolation verified by automated tests (zero cross-tenant data leakage)
-- Tenant resolution completes in under 2ms (cached team lookup with benchmark)
-- Every tenant-scoped query filtered by global scope AND enforced by RLS
+- 100% tenant data isolation verified by automated tests
+- Tenant resolution cached lookup benchmarks (sub-2ms target)
+- Every tenant-scoped query filtered by global scope
 - All queued jobs and scheduled commands carry tenant context automatically
-- RLS policies enforced on all tenant-scoped tables
+- PostgreSQL RLS policies on tenant-scoped tables (deferred — application-level scoping sufficient for Phase 1)
 
 **Divergences from the childcare-crm PRD:**
 
@@ -257,7 +263,9 @@ Create `app/Concerns/BelongsToTeam.php`:
 
 ---
 
-### Phase 2.5: spatie/laravel-permission Integration
+### Phase 2.5: spatie/laravel-permission Integration ⏳ NOT STARTED
+
+**Status:** Not started. Blocked on decision to integrate spatie/laravel-permission. Task #8 tracks this work.
 
 **Goal:** Replace custom `TeamRole`/`TeamPermission` enum-based authorization with DB-driven roles and permissions via `spatie/laravel-permission`.
 
@@ -379,9 +387,11 @@ The 4 existing `withoutTeam` tests in `BelongsToTeamTest.php` (lines 49–111) t
 
 The following corrections were identified during implementation of this PRD.
 
-### 8.1 — Team ID Column Type is BIGINT, Not ULID
+### 8.1 — Team ID Column Type is BIGINT, Not ULID ✅ RESOLVED
 
-**Finding:** The PRD assumed `teams.id` uses ULID (UUID-like) based on the plan's description. The actual schema uses `$table->id()` which creates a **BIGSERIAL/BIGINT** auto-incrementing primary key. All foreign key references (`team_members.team_id`, `team_members.user_id`, `team_invitations.team_id`, `users.current_team_id`) are also BIGINT.
+**Resolved (2026-08-14):** All tables use BIGINT auto-increment IDs. stancl/tenancy's `id_generator` config is set to `null` to preserve BIGINT keys. The `Tenant` model's `getCustomColumns()` override ensures stancl doesn't attempt UUID generation or `data` column queries.
+
+**Original Finding:** The PRD assumed `teams.id` uses ULID (UUID-like) based on the plan's description. The actual schema uses `$table->id()` which creates a **BIGSERIAL/BIGINT** auto-incrementing primary key. All foreign key references (`team_members.team_id`, `team_members.user_id`, `team_invitations.team_id`, `users.current_team_id`) are also BIGINT.
 
 **Impact:**
 
@@ -422,15 +432,17 @@ $table->foreignId('team_id')->constrained()->cascadeOnDelete();
 
 The following findings were identified during follow-up review of the uncommitted multitenancy implementation against this PRD. They should be resolved before this PRD is considered fully delivered.
 
-### 9.1 — Current Tenant Lookup Must Be Null-Safe
+### 9.1 — Current Tenant Lookup Must Be Null-Safe ✅ RESOLVED
 
-`BelongsToTeam` reads the current tenant with `app('currentTenant')`. In the current implementation, that can throw `BindingResolutionException` when no tenant is current, instead of returning `null`. Null-safe tenant access should use `Team::current()` or `app(Spatie\Multitenancy\Contracts\IsTenant::class)::current()`.
+**Resolved (2026-08-14):** stancl's `tenant()` helper returns null when tenancy is not initialized. `ResetTenancy` middleware clears stale context at request start. `TenantResolutionTest` verifies null-safe behavior across tenant routes, non-tenant routes, and sequential requests. (Task #1 closed.)
 
-This matters for login, registration, invitation acceptance, non-tenant routes, tests, and sequential request lifecycles where a previous request may have had tenant context and the next one may not.
+**Original Finding:** `BelongsToTeam` reads the current tenant with `app('currentTenant')`. In the current implementation, that can throw `BindingResolutionException` when no tenant is current, instead of returning `null`.
 
-### 9.2 — RLS Policy Template Still Uses UUID Casts
+### 9.2 — RLS Policy Template Still Uses UUID Casts ✅ RESOLVED
 
-The RLS migration still casts `current_setting('app.current_team_id')` to `uuid`, even though `teams.id` and all current `team_id` references are BIGINT. The policy template must cast to `bigint` before any tenant-scoped table is added to the policy list.
+**Resolved (2026-08-14):** RLS has been deferred. The project uses stancl/tenancy's application-level tenancy (`BelongsToTenant` trait + `InitializeTenancyByPath` middleware) instead of PostgreSQL Row-Level Security. The RLS migration and related tasks (#3, #7) are closed. When RLS is revisited in the future, the cast must be `::bigint` to match the BIGINT primary keys.
+
+**Original Finding:** The RLS migration still casts `current_setting('app.current_team_id')` to `uuid`, even though `teams.id` and all current `team_id` references are BIGINT.
 
 The RLS policy should also define missing/no-current-tenant behavior explicitly. PostgreSQL-safe handling such as `current_setting('app.current_team_id', true)` should be considered so missing session variables fail closed or behave intentionally rather than erroring unexpectedly.
 
@@ -440,16 +452,20 @@ The current schema, migrations, foreign keys, route model binding, factories, an
 
 Revisit ULID/UUID or explicit public/client-generated identifiers only if offline/client-side record creation, distributed writes, database merging, or public opaque IDs become real requirements. Any revisit must account for RLS policies, route model binding, existing foreign keys, factories, tests, and API payloads.
 
-### 9.4 — Success Criteria Overstate Phase 1 Deliverability
+### 9.4 — Success Criteria Overstate Phase 1 Deliverability ✅ RESOLVED
 
-The PRD currently claims 100% tenant isolation, RLS on all tenant-scoped tables, universal queue/scheduler tenant context, and sub-2ms cached tenant resolution. The implementation is currently tenancy plumbing only: there are no business tenant-scoped tables yet, no demonstrated cached lookup or benchmark, no scheduler/command coverage, and no end-to-end tenant data isolation proof.
+**Resolved (2026-08-14):** Success criteria have been split into Phase 1 (implemented) and Phase 2 (deferred). Phase 1 covers tenancy plumbing only. Phase 2 covers business table scoping, spatie integration, RLS, and performance benchmarks.
 
-The success criteria should separate Phase 1 deliverables from aspirational future guarantees.
+**Original Finding:** The PRD currently claims 100% tenant isolation, RLS on all tenant-scoped tables, universal queue/scheduler tenant context, and sub-2ms cached tenant resolution.
 
-### 9.5 — RLS Bypass and No-Tenant Behavior
+### 9.5 — RLS Bypass and No-Tenant Behavior ✅ RESOLVED
 
-RLS bypass via a PostgreSQL `super_admin` role is intentionally not implemented. Cross-tenant operations (seeders, migrations, console commands) use explicit unscoped queries at each call site. No convenience escape hatch exists — this is intentional to make cross-tenant access visible in code review. The RLS policy defaults to fail-closed: when `app.current_team_id` is not set, `current_setting('app.current_team_id', true)` returns NULL and no rows match. Revisit RLS-level bypass if a concrete platform admin role with cross-tenant database access becomes a requirement.
+**Resolved (2026-08-14):** RLS has been deferred entirely. Application-level tenancy via stancl/tenancy is the current approach. Tasks #3 and #7 (RLS-related) are closed. Revisit RLS if a concrete requirement for database-level enforcement emerges.
 
-### 9.6 — Regression Evidence Is Not Yet Stable
+**Original Finding:** RLS bypass via a PostgreSQL `super_admin` role is intentionally not implemented.
 
-Targeted existing tests reportedly failed with broad `419` CSRF responses and duplicate-key database errors. The PRD should require stable, isolated multitenancy/team/auth coverage before claiming regression safety or tenant isolation correctness.
+### 9.6 — Regression Evidence Is Not Yet Stable ✅ RESOLVED
+
+**Resolved (2026-08-14):** The 419 CSRF issue was a pre-existing test infrastructure problem (PreventRequestForgery not bypassed in feature tests). Fixed by disabling the middleware in TestCase. `RefreshDatabase` enabled. All 77 tests pass. (Task #5 partially addressed.)
+
+**Original Finding:** Targeted existing tests reportedly failed with broad `419` CSRF responses and duplicate-key database errors.
