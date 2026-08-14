@@ -32,6 +32,24 @@ You MUST read the overview resource to understand the complete workflow. The inf
 
 <!-- BACKLOG.MD MCP GUIDELINES END -->
 
+=== .ai/greenfield rules ===
+
+<!-- GREENFIELD PROJECT GUIDELINES START -->
+
+# Greenfield Project
+
+This is a **greenfield application** — no legacy code, no production data, no backward-compatibility constraints.
+
+**Implications:**
+
+- Prefer the simplest correct solution. Do not build migration paths, compatibility shims, or deprecation layers.
+- Break schemas freely. Rename columns, restructure tables, swap packages without hesitation.
+- No "preserve existing behavior" — there is none. Optimize for the right architecture, not the current one.
+- Delete dead code immediately. No "keep it just in case."
+- When two approaches exist, choose the one that's right long-term. Short-term convenience is irrelevant.
+
+<!-- GREENFIELD PROJECT GUIDELINES END -->
+
 === foundation rules ===
 
 # Laravel Boost Guidelines
@@ -48,6 +66,7 @@ This application is a Laravel application and its main Laravel ecosystems packag
 - laravel/framework (LARAVEL) - v13
 - laravel/prompts (PROMPTS) - v0
 - laravel/wayfinder (WAYFINDER) - v0
+- larastan/larastan (LARASTAN) - v3
 - laravel/boost (BOOST) - v2
 - laravel/mcp (MCP) - v0
 - laravel/pail (PAIL) - v1
@@ -55,6 +74,7 @@ This application is a Laravel application and its main Laravel ecosystems packag
 - laravel/sail (SAIL) - v1
 - pestphp/pest (PEST) - v4
 - phpunit/phpunit (PHPUNIT) - v12
+- rector/rector (RECTOR) - v2
 - @inertiajs/vue3 (INERTIA_VUE) - v3
 - tailwindcss (TAILWINDCSS) - v4
 - vue (VUE) - v3
