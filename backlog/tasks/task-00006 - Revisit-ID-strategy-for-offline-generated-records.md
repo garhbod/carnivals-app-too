@@ -24,5 +24,5 @@ Evaluate whether the application should keep BIGINT primary keys with optional p
 <!-- AC:BEGIN -->
 - [ ] #1 Offline/client-side ID generation requirements are documented before proposing schema changes.
 - [ ] #2 The evaluation compares keeping BIGINT primary keys plus public/client IDs against migrating primary keys to ULID/UUID.
-- [ ] #3 The evaluation covers impacts on RLS policies, route model binding, existing foreign keys, factories, tests, and API payloads.
+- [ ] #3 The evaluation covers impacts on route model binding, existing foreign keys, factories, tests, and API payloads.
 <!-- AC:END -->

@@ -1,7 +1,7 @@
 ---
 id: TASK-00007
 title: Specify RLS bypass and no-tenant behavior
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-06-09 14:24'
 updated_date: '2026-06-09 14:24'
@@ -31,3 +31,13 @@ Decide on RLS bypass and no-tenant behavior for the multitenancy system. The Pos
 - [ ] #3 Verify automated tests cover: cross-tenant read blocking, cross-tenant insert blocking, fail-closed on unset variable, and null-safe `current_setting`.
 - [ ] #4 Document that a PostgreSQL-level RLS bypass (e.g. `super_admin` role) is deferred until a concrete platform admin requirement exists with defined users, operations, and audit trail.
   <!-- AC:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+## Closed — RLS Pivoted Away
+
+The project has pivoted away from PostgreSQL Row Level Security. Task #11 (stancl/tenancy single-DB install) uses application-level tenancy via stancl's `BelongsToTenant` trait and `InitializeTenancyByPath` middleware instead of database-level RLS.
+
+The cross-tenant escape hatch question (AC#1) is deferred until a concrete platform admin requirement exists. The `withoutTeam()`/`withoutTenant()` pattern from Task #2 covers the application-level escape hatch need.
+<!-- SECTION:FINAL_SUMMARY:END -->

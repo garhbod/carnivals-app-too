@@ -1,7 +1,7 @@
 ---
 id: TASK-00008
 title: spatie/laravel-permission Integration
-status: Done
+status: To Do
 assignee: []
 created_date: '2026-06-16 02:00'
 labels:
@@ -15,17 +15,25 @@ priority: high
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-PRD Phase 2.5: Integrate spatie/laravel-permission for team-scoped role/permission management. The package was installed but dormant — no config, migrations, seeder, or trait usage.
+PRD Phase 2.5: Integrate spatie/laravel-permission for tenant-scoped role/permission management.
 
-## Implementation completed:
-- Published and configured `config/permission.php` with `teams => true` and `team => App\Models\Team::class`
-- Created `RolesAndPermissionsSeeder` seeding 3 roles (owner, admin, member) and 7 permissions from `TeamPermission` enum
-- Added `HasRoles` trait to `User` model with `HasTeams::teams` winning over `HasRoles::teams` via `insteadof` resolution
-- Updated `SetSessionTeamId` switch task to also call `setPermissionsTeamId()` (Risk R6 mitigation)
-- Rewrote `HasTeams::teamRole()`, `hasTeamPermission()`, `ownedTeams()`, `toTeamPermissions()` to use laravel-permission
-- Updated `Team::owner()` to query via `model_has_roles` instead of pivot role
-- Updated `CreateTeam`, `TeamMemberController`, `TeamInvitationController` to assign roles via laravel-permission
-- Created `attachMember()` test helper that creates membership + assigns permission role
-- Updated all tests to use the helper
-- Pint-cleaned
+## Re-opened — Not Actually Implemented
+
+The task was marked Done but the implementation does not exist in the codebase:
+- `config/permission.php` — does not exist
+- `HasRoles` trait — not on `User` model
+- `RolesAndPermissionsSeeder` — does not exist
+- No spatie-related migrations present
+
+All references in the previous summary use old "team" naming (`Team::class`, `HasTeams`, `TeamPermission`). After Task #11, these are now `Tenant::class`, `HasTenants`, `TenantPermission`.
+
+**What's needed:**
+- Install and configure `spatie/laravel-permission` with `teams => true` and `team => App\Models\Tenant::class`
+- Create seeder for roles (owner, admin, member) and permissions from `TenantPermission` enum
+- Add `HasRoles` trait to `User` model (resolve method conflict with `HasTenants::tenants()`)
+- Update `EnsureTenantMembership` and tenant switch to call `setPermissionsTeamId()`
+- Rewrite `tenantRole()`, `hasTenantPermission()`, `ownedTenants()`, `toTenantPermissions()` to use spatie
+- Update `Tenant::owner()` to query via `model_has_roles`
+- Update controllers and factories to assign roles via spatie
+- Create tests for role/permission scoping and cross-tenant isolation
 <!-- SECTION:DESCRIPTION:END -->

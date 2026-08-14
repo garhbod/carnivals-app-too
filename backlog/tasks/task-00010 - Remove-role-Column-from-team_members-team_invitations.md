@@ -1,7 +1,7 @@
 ---
 id: TASK-00010
 title: Remove role Column from team_members & team_invitations
-status: Done
+status: To Do
 assignee: []
 created_date: '2026-06-16 02:00'
 labels:
@@ -15,17 +15,22 @@ priority: medium
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-PRD Phase 1 success criterion 5: Drop `role` column from `team_members` and `team_invitations` since roles are now tracked in `model_has_roles`.
+PRD Phase 1 success criterion 5: Drop `role` column from `tenant_members` and `tenant_invitations` since roles will be tracked in `model_has_roles` (after spatie integration).
 
-## Implementation completed:
-- Created migration: adds `intended_role` to `team_invitations` (copies data from `role`), drops `role` from both tables
-- Updated `Membership` model: removed `role` cast and fillable
-- Updated `TeamInvitation` model: renamed to `intended_role`, added `intendedRole()` accessor returning TeamRole enum
-- Updated `CreateTeam`: removed `role` from membership creation
-- Updated `TeamMemberController::update()`: removed `role` update on membership
-- Updated `TeamInvitationController::store()`: uses `intended_role` column
-- Updated `TeamInvitationController::accept()`: reads `intendedRole()` for permission assignment
-- Updated `TeamController::edit()`: reads `intended_role` for invitation display
-- Updated `UserFactory`, `TeamInvitationFactory`, notification to use new column names
-- Updated `attachMember()` test helper and all tests
+## Re-opened — Not Actually Implemented
+
+The `role` column still exists on both tables:
+- `database/migrations/2026_01_27_000001_create_teams_table.php` — `$table->string('role')` on both `tenant_members` and `tenant_invitations`
+- `app/Models/Membership.php` — `#[Fillable(['tenant_id', 'user_id', 'role'])]` with `TenantRole` cast
+- `app/Models/TenantInvitation.php` — `#[Fillable(['tenant_id', 'email', 'role', ...])]` with `TenantRole` cast
+
+All references in the previous summary use old "team" naming. After Task #11, tables are `tenant_members`/`tenant_invitations`.
+
+**What's needed (blocked by Task #8):**
+- Create migration to add `intended_role` to `tenant_invitations`, copy data, drop `role` from both tables
+- Update `Membership` model: remove `role` cast and fillable
+- Update `TenantInvitation` model: rename to `intended_role`, add accessor
+- Update `CreateTenant`, `TenantMemberController`, `TenantInvitationController` to use spatie roles instead of pivot role
+- Update factories, notification, and all tests
+- The Task #11 plan explicitly scoped this as separate: "the `role` column on `tenant_members`/`tenant_invitations` remain untouched"
 <!-- SECTION:DESCRIPTION:END -->
