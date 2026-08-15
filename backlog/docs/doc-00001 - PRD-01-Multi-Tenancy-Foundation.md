@@ -3,17 +3,17 @@ id: doc-00001
 title: 'PRD-01: Multi-Tenancy Foundation'
 type: other
 created_date: '2026-06-09 13:36'
-updated_date: '2026-08-14'
+updated_date: '2026-08-15'
 ---
-# PRD: Multi-Tenancy Foundation — Teams + spatie/laravel-multitenancy + PostgreSQL RLS
+# PRD: Multi-Tenancy Foundation — Tenants + stancl/tenancy (single-database mode)
 
-> **Status Note (2026-08-14):** The implementation pivoted from `spatie/laravel-multitenancy` to `stancl/tenancy` (v3.10) in single-database mode. The `Team` model was renamed to `Tenant`. RLS has been deferred — application-level tenancy via stancl's `BelongsToTenant` trait and `InitializeTenancyByPath` middleware is the current approach. Sections 8–9 findings below reflect the original investigation; resolved items are marked.
+> **Status Note (2026-08-15):** The implementation pivoted from `spatie/laravel-multitenancy` to `stancl/tenancy` (v3.10) in single-database mode. The `Team` model was renamed to `Tenant`. RLS has been deferred — application-level tenancy via stancl's `BelongsToTenant` trait and `InitializeTenancyByPath` middleware is the current approach. **Sections 1–7 have been rewritten** to reflect the current implementation. Sections 8–9 contain original investigation findings with resolved markers.
 
 ## 1. Executive Summary
 
-**Problem Statement:** The Carnivals application has a mature Team system (many-to-many user-team membership with roles, invitations, switching) but no data-scoping mechanism. Any business-domain model is currently accessible to all authenticated users regardless of team context. `spatie/laravel-multitenancy` is installed but entirely dormant — no tenant finder, no switch tasks, no tenant model override. There is no defence-in-depth data isolation.
+**Problem Statement:** The Carnivals application has a mature Tenant system (many-to-many user-tenant membership with roles, invitations, switching) but no data-scoping mechanism. Any business-domain model is currently accessible to all authenticated users regardless of tenant context. There is no defence-in-depth data isolation.
 
-**Proposed Solution:** Activate `spatie/laravel-multitenancy` with the existing `Team` model as the tenant, implement a shared-database strategy with a `BelongsToTeam` global scope on tenant-scoped models, and add PostgreSQL Row-Level Security as a second layer of data isolation. `spatie/laravel-permission` (with teams support enabled) replaces the custom `TeamRole`/`TeamPermission` enums as the runtime authorization layer. Roles and permissions are DB-driven but referenced via the existing enums for type safety. The existing teams infrastructure (invitations, switching, URL routing) becomes the tenancy backbone.
+**Proposed Solution:** `stancl/tenancy` (v3.10) in single-database mode provides the tenancy backbone. The `Tenant` model extends `Stancl\Tenancy\Database\Models\Tenant` with BIGINT IDs and slug-based URL resolution via `SlugPathTenantResolver` + `InitializeTenancyByPath` middleware. `TenantRole`/`TenantPermission` enums provide in-memory authorization — `spatie/laravel-permission` integration is deferred to Phase 2 when tenant-scoped business models exist. RLS is deferred — application-level tenancy is the sole enforcement layer.
 
 **Phase 1 Success Criteria (Tenancy Plumbing — IMPLEMENTED):**
 
@@ -21,16 +21,16 @@ updated_date: '2026-08-14'
 - `tenant()` helper returns null-safe current tenant (null on non-tenant routes)
 - `ResetTenancy` middleware clears stale tenant context between requests
 - `EnsureTenantMembership` middleware enforces auth + role-based access on tenant routes
-- Existing tenant features (CRUD, invitations, switching, role management) continue to pass tests
-- Current user's tenant and tenant list shared via Inertia props
+- Existing tenant features (CRUD, invitations, switching, role management) continue to pass tests (77/77)
+- Current user's tenant and tenant list shared via Inertia props (`currentTenant`, `tenants`, `tenantLabels`)
 - Config-driven UI labels (`config/tenancy.ui`) render tenant terminology in frontend
 
 **Deferred to Phase 2 (when tenant-scoped business tables exist):**
 
-- `BelongsToTenant` global scope applied on business models (stancl trait available, no models to scope yet)
-- spatie/laravel-permission integration with teams support, roles/permissions seeded from enums
-- `team_members.role` column removed; roles tracked in `model_has_roles`
-- Current user's role and permissions shared via Inertia props
+- `BelongsToTenant` global scope applied on business models (stancl trait available via `Stancl\Tenancy\Database\Concerns\BelongsToTenant`; no models to scope yet)
+- spatie/laravel-permission integration with teams support, roles/permissions seeded from enums (Task #9)
+- `tenant_members.role` column removed; roles tracked in `model_has_roles` (Task #10)
+- Current user's role and permissions shared via Inertia props (Task #9)
 - 100% tenant data isolation verified by automated tests
 - Tenant resolution cached lookup benchmarks (sub-2ms target)
 - Every tenant-scoped query filtered by global scope
@@ -39,12 +39,12 @@ updated_date: '2026-08-14'
 
 **Divergences from the childcare-crm PRD:**
 
-- Tenant model is `Team` (not `Organisation`)
+- Tenant model is `Tenant` (not `Organisation`)
 - No Filament — this is an Inertia/Vue SPA
 - No Australian compliance requirements (ABN, etc.)
-- Team roles are 3-tier (Owner, Admin, Member) managed via `spatie/laravel-permission` with teams support, not custom enums alone
-- Personal teams concept exists — every user has a personal team created at registration
-- Team invitations already exist with code-based acceptance
+- Tenant roles are 3-tier (Owner, Admin, Member) managed via `TenantRole` enum (Phase 2: spatie/laravel-permission)
+- Personal tenants concept exists — every user has a personal tenant created at registration
+- Tenant invitations already exist with code-based acceptance
 - No billing or partner/reseller layers
 
 ---
@@ -55,32 +55,31 @@ updated_date: '2026-08-14'
 
 | Aspect                                                          | Status     |
 | --------------------------------------------------------------- | ---------- |
-| Team model (id, name, slug, is_personal, soft deletes)          | Mature     |
-| User-Team many-to-many via team_members pivot with role         | Mature     |
-| TeamRole enum (Owner=3, Admin=2, Member=1)                      | Mature     |
-| TeamPermission enum (7 granular permissions)                    | Mature     |
-| TeamPolicy with full authorization checks                       | Mature     |
-| Team invitations (code-based, 3-day expiry, email notification) | Mature     |
-| Team switching (URL defaults, current_team_id on users)         | Mature     |
-| EnsureTeamMembership middleware with role enforcement           | Mature     |
-| SetTeamUrlDefaults middleware (URL::defaults)                   | Mature     |
-| Inertia shared props (currentTeam, teams)                       | Mature     |
-| Fortify auth with personal team creation on registration        | Mature     |
-| spatie/laravel-multitenancy installed (v4.1)                    | Dormant    |
+| Tenant model (id, name, slug, is_personal, soft deletes)        | Mature     |
+| User-Tenant many-to-many via tenant_members pivot with role     | Mature     |
+| TenantRole enum (Owner=3, Admin=2, Member=1)                   | Mature     |
+| TenantPermission enum (7 granular permissions)                  | Mature     |
+| TenantPolicy with full authorization checks                     | Mature     |
+| Tenant invitations (code-based, 3-day expiry, email notification) | Mature     |
+| Tenant switching (URL defaults, current_tenant_id on users)     | Mature     |
+| EnsureTenantMembership middleware with role enforcement         | Mature     |
+| SetTenantUrlDefaults middleware (URL::defaults)                 | Mature     |
+| Inertia shared props (currentTenant, tenants, tenantLabels)     | Mature     |
+| Fortify auth with personal tenant creation on registration      | Mature     |
+| stancl/tenancy (v3.10) in single-database mode                  | Active     |
 | PostgreSQL database                                             | Configured |
 
 ### What's Missing
 
-| Gap                                  | Detail                                                                 |
-| ------------------------------------ | ---------------------------------------------------------------------- |
-| No tenant-scoped models              | Only Team, User, Membership, TeamInvitation exist — no business models |
-| No BelongsToTeam global scope        | No trait to auto-scope queries by current team                         |
-| No spatie/multitenancy tenant finder | `tenant_finder` is `null` in config                                    |
-| No spatie/multitenancy tenant model  | Uses package default `Spatie\Multitenancy\Models\Tenant`               |
-| No spatie/multitenancy switch tasks  | All commented out                                                      |
-| No PostgreSQL RLS policies           | No RLS policies exist on any table                                     |
-| No tenant-aware jobs                 | Queue jobs don't carry team context                                    |
-| No console command tenant scoping    | Artisan commands unaware of tenants                                    |
+| Gap                                  | Detail                                                                       |
+| ------------------------------------ | ---------------------------------------------------------------------------- |
+| No tenant-scoped models              | Only Tenant, User, Membership, TenantInvitation exist — no business models   |
+| No BelongsToTenant trait applied     | stancl trait available; no business models to apply it to yet                |
+| No spatie/laravel-permission         | In-memory enum-based authorization only; DB-driven roles deferred (Task #9)  |
+| No tenant-aware jobs                 | Queue jobs don't carry tenant context (stancl bootstrapper configured)       |
+| No console command tenant scoping    | Artisan commands unaware of tenants                                          |
+| No PostgreSQL RLS policies           | Deferred — application-level tenancy sufficient for Phase 1                  |
+| No cached tenant resolution benchmarks | Sub-2ms target deferred to Phase 2                                         |
 
 ---
 
@@ -92,294 +91,285 @@ updated_date: '2026-08-14'
 ┌──────────────────────────────────────────────────┐
 │              Inertia / Vue 3 SPA                   │
 │  ┌──────────────────────────────────────────────┐ │
-│  │  URL: /{current_team}/dashboard               │ │
-│  │  Inertia Props: currentTeam, teams, user      │ │
+│  │  URL: /{current_tenant}/dashboard             │ │
+│  │  Inertia Props: currentTenant, tenants,       │ │
+│  │                  tenantLabels, user            │ │
 │  └──────────────────────────────────────────────┘ │
 ├──────────────────────────────────────────────────┤
 │          Laravel 13 Application Layer              │
 │  ┌──────────────────────────────────────────────┐ │
-│  │  SetTeamUrlDefaults (URL defaults)            │ │
-│  │  EnsureTeamMembership (authZ middleware)      │ │
-│  │  TeamTenantFinder (resolves Team from URL)    │ │
-│  │  BelongsToTeam trait (global scope)           │ │
-│  │  SetSessionTeamId task (RLS session var)      │ │
-│  │  Tenant-aware queues & commands               │ │
+│  │  SetTenantUrlDefaults (URL::defaults)         │ │
+│  │  EnsureTenantMembership (authZ middleware)    │ │
+│  │  TenantRole / TenantPermission (enum authZ)   │ │
+│  │  HasTenants trait (User model)                │ │
+│  │  Membership pivot (tenant_members, role cast) │ │
 │  └──────────────────────────────────────────────┘ │
 ├──────────────────────────────────────────────────┤
-│   spatie/laravel-permission (authorization)       │
+│          stancl/tenancy (tenancy lifecycle)        │
 │  ┌──────────────────────────────────────────────┐ │
-│  │  HasRoles trait on User model                 │ │
-│  │  setPermissionsTeamId() synced via task       │ │
-│  │  model_has_roles (team_id for per-team)       │ │
-│  │  Role/permission cache (PrefixCacheTask)      │ │
+│  │  SlugPathTenantResolver → resolves slug       │ │
+│  │  InitializeTenancyByPath middleware           │ │
+│  │  ResetTenancy middleware (clears context)     │ │
+│  │  BelongsToTenant global scope (available)     │ │
+│  │  Queue/Filesystem bootstrappers              │ │
+│  │  tenant() → null-safe current Tenant         │ │
 │  └──────────────────────────────────────────────┘ │
 ├──────────────────────────────────────────────────┤
-│     spatie/laravel-multitenancy (lifecycle)       │
-│  ┌──────────────────────────────────────────────┐ │
-│  │  TeamTenantFinder → resolves Team from slug   │ │
-│  │  SwitchTenantTasks: SetSessionTeamId          │ │
-│  │  Tenant-aware queue jobs (auto injection)     │ │
-│  │  Container binding: currentTenant → Team      │ │
-│  └──────────────────────────────────────────────┘ │
-├──────────────────────────────────────────────────┤
-│         PostgreSQL (shared DB + RLS)              │
-│  ┌──────────────────────────────────────────────┐ │
-│  │  app.current_team_id → session variable       │ │
-│  │  RLS policies on tenant-scoped tables         │ │
+│         PostgreSQL (single shared database)        │
 │  └──────────────────────────────────────────────┘ │
 └──────────────────────────────────────────────────┘
 ```
 
-### Tenancy Strategy: Shared Database with Global Scopes + RLS
+### Tenancy Strategy: Single Database with Application-Level Scoping
 
-This project uses a **single shared PostgreSQL database** with all tenant data in the same tables, differentiated by a `team_id` foreign key. Two layers of enforcement:
+This project uses **stancl/tenancy in single-database mode** with all tenant data in the same tables, differentiated by a `tenant_id` foreign key. Enforcement is application-level:
 
-1. **Application Layer (Eloquent):** `BelongsToTeam` global scope on every tenant-scoped model. Automatically adds `WHERE team_id = currentTeam->id` to all queries. No built-in escape hatch — cross-tenant operations (seeders, console commands) must use explicit unscoped queries (`Model::withoutGlobalScope('team')` or `DB::table(...)`).
+1. **Application Layer (Eloquent):** stancl's `BelongsToTenant` global scope (from `Stancl\Tenancy\Database\Concerns\BelongsToTenant`) is available but not yet applied — no business models exist. When applied, it automatically adds `WHERE tenant_id = ?` to all queries. The escape hatch is `withoutTenancy()` builder macro provided by stancl.
 
-2. **Database Layer (PostgreSQL RLS):** Row-Level Security policies on every tenant-scoped table. Session variable `app.current_team_id` is set at connection time. RLS rejects any `SELECT/INSERT/UPDATE/DELETE` where `team_id != current_setting('app.current_team_id')`. This provides defence-in-depth: even if the application scope is bypassed, the database blocks cross-tenant access.
+2. **No Database Layer (RLS deferred):** PostgreSQL Row-Level Security is deferred. Application-level tenancy via stancl is the sole enforcement layer. RLS will be revisited only if database-level enforcement becomes a concrete requirement.
 
-### Authorization Layer: spatie/laravel-permission
+**Configuration:** `config/tenancy.php` sets `tenant_model => App\Models\Tenant::class`, `id_generator => null` (BIGINT IDs), and bootstrappers for Filesystem and Queue. `SlugPathTenantResolver` is bound in `AppServiceProvider` to resolve the `{current_tenant}` route parameter.
 
-`spatie/laravel-permission` with `'teams' => true` handles per-team role and permission assignment. Key configuration:
+### Authorization Layer: Enum-Based In-Memory Authorization
 
-- `team_foreign_key` is set to `team_id` to match the existing schema convention
-- `setPermissionsTeamId()` is called alongside the RLS session variable in the `SetSessionTeamId` switch task
-- Roles are **global** (`team_id = null` in the `roles` table) — assignment is per-team via `model_has_roles.team_id`
-- Permissions map 1:1 to the existing `TeamPermission` enum values
-- The `HasRoles` trait is added to the `User` model alongside the existing `HasTeams` trait
+`TenantRole` and `TenantPermission` enums provide in-memory role and permission checks:
+
+- `TenantRole` (Owner=3, Admin=2, Member=1) with `isAtLeast()`, `permissions()`, `hasPermission()`, `assignable()` methods
+- `TenantPermission` (7 cases: UpdateTenant, DeleteTenant, AddMember, UpdateMember, RemoveMember, CreateInvitation, CancelInvitation)
+- Roles stored on `tenant_members.role` column, cast to `TenantRole` enum via the `Membership` pivot model
+- `HasTenants` trait on `User` model provides `toTenantPermissions()` and `hasTenantPermission()` methods
+
+spatie/laravel-permission integration is deferred to Phase 2 (Task #9). When integrated, roles will be seeded from `TenantRole` enum values and permissions from `TenantPermission` enum values.
 
 ---
 
 ## 4. Data Models & Schema Changes
 
-### Existing Tables (No Changes)
+### Existing Tables
 
-- `teams` — tenant entity (already has BIGINT `id`, `slug` unique)
-- `team_members` — user-team pivot (already has BIGINT `team_id`, `user_id`). **Note:** The `role` column will be **dropped** from this table. Roles are now tracked in `model_has_roles`. The `team_members` table becomes a pure membership tracker (`team_id`, `user_id`, timestamps).
-- `team_invitations` — invitations (already has BIGINT `team_id`)
-- `users` — global user table (already has BIGINT `current_team_id`)
+- `tenants` — tenant entity (BIGINT `id`, `slug` unique, `name`, `is_personal`, soft deletes)
+- `tenant_members` — user-tenant pivot (BIGINT `tenant_id`, `user_id`, `role` cast to `TenantRole` enum)
+- `tenant_invitations` — invitations (BIGINT `tenant_id`, code-based, 3-day expiry)
+- `users` — global user table (BIGINT `current_tenant_id`)
 
-**CORRECTION:** The teams table uses `$table->id()` (BIGSERIAL/BIGINT), not ULID. All foreign key references (`team_id`, `current_team_id`) are also BIGINT. This affects the RLS policy cast type (see Section 8).
+**Note:** The `role` column on `tenant_members` will be **dropped** in Phase 2 (Task #10) once roles are tracked in `model_has_roles` via spatie/laravel-permission. Until then, it remains the source of truth for role assignment.
 
-### spatie/laravel-permission Tables
+### spatie/laravel-permission Tables — Phase 2 (Task #9)
 
-The `spatie/laravel-permission` package creates the following tables (modified for BIGINT columns to match existing schema):
+Not yet created. When implemented, the package will create:
 
 | Table | Purpose |
 |-------|---------|
-| `roles` | Role definitions (owner, admin, member) — `team_id = null` (global) |
-| `permissions` | Permission definitions (7 from `TeamPermission` enum) |
+| `roles` | Role definitions (owner, admin, member) — `tenant_id = null` (global) |
+| `permissions` | Permission definitions (7 from `TenantPermission` enum) |
 | `role_has_permissions` | Maps permissions to roles |
-| `model_has_roles` | Assigns roles to users per team (`team_id` column) |
+| `model_has_roles` | Assigns roles to users per tenant (`tenant_id` column) |
 | `model_has_permissions` | Direct permission assignments (if needed) |
 
-### New Migration: Add `team_id` to Tenant-Scoped Tables
+### New Migration: Add `tenant_id` to Tenant-Scoped Tables — Phase 2
 
 As business models are created, every one MUST include:
 
-```sql
-team_id BIGINT NOT NULL REFERENCES teams(id) ON DELETE CASCADE
-CREATE INDEX ..._team_id_index ON ... (team_id)
+```php
+$table->id();
+$table->foreignId('tenant_id')->constrained()->cascadeOnDelete();
+// Index created by constrained()
 ```
 
-This column is the foreign key that both the global scope and RLS policy depend on.
+This column is the foreign key that the `BelongsToTenant` global scope filters on.
 
-### New Migration: Drop `role` from `team_members`
+### New Migration: Drop `role` from `tenant_members` — Phase 2 (Task #10)
 
-A migration is required to drop the `role` column from `team_members` once roles are fully tracked in `model_has_roles`.
+A migration is required to drop the `role` column from `tenant_members` once roles are fully tracked in `model_has_roles`.
 
 ### Tenant Model Configuration
 
-`Team` model will implement `Spatie\Multitenancy\Contracts\IsTenant`. Configuration changes:
+The `Tenant` model extends `Stancl\Tenancy\Database\Models\Tenant`:
+
+- `getCustomColumns()` returns `['id', 'name', 'slug', 'is_personal', 'created_at', 'updated_at', 'deleted_at']` — disables stancl's default `data` column behavior
+- `encodeAttributes()` / `decodeVirtualColumn()` / `getAfterListeners()` overridden to disable VirtualColumn in single-database mode
+- `SoftDeletes` trait enabled
+- Slug auto-generated from name on create/update; used as route key
+- Relations: `members()`, `memberships()`, `invitations()`
+
+**stancl config (`config/tenancy.php`):**
 
 ```php
-// config/multitenancy.php
-'tenant_model' => \App\Models\Team::class,
-'tenant_finder' => \App\Multitenancy\TeamTenantFinder::class,
-'switch_tenant_tasks' => [
-    \App\Multitenancy\Tasks\SetSessionTeamId::class,
-    \Spatie\Multitenancy\Tasks\PrefixCacheTask::class,
+'tenant_model' => \App\Models\Tenant::class,
+'id_generator' => null, // BIGINT auto-increment
+'bootstrappers' => [
+    \Stancl\Tenancy\Bootstrappers\FilesystemTenancyBootstrapper::class,
+    \Stancl\Tenancy\Bootstrappers\QueueTenancyBootstrapper::class,
 ],
+```
+
+**AppServiceProvider binding:**
+
+```php
+$this->app->bind(
+    \Stancl\Tenancy\Resolvers\PathTenantResolver::class,
+    \App\Multitenancy\SlugPathTenantResolver::class
+);
+\Stancl\Tenancy\Database\Concerns\BelongsToTenant::$tenantIdColumn = 'tenant_id';
 ```
 
 ---
 
 ## 5. Implementation Plan
 
-### Phase 1: Core Tenancy Activation
+### Phase 1: Core Tenancy — IMPLEMENTED ✅
 
-**Goal:** `spatie/laravel-multitenancy` resolves `Team` from the URL and makes it the current tenant. No data models are scoped yet — this is pure tenancy plumbing.
+**Goal:** stancl/tenancy resolves Tenant from the URL slug and makes it the current tenant. No data models are scoped yet — this is pure tenancy plumbing.
 
-#### 1.1 — TeamTenantFinder
+#### 1.1 — Tenant Model
 
-Create `app/Multitenancy/TeamTenantFinder.php`:
+`App\Models\Tenant` extends `Stancl\Tenancy\Database\Models\Tenant`:
 
-- Extends `Spatie\Multitenancy\TenantFinder\TenantFinder`
-- Extracts `{current_team}` from the route parameter
-- Resolves `Team::where('slug', $slug)->firstOrFail()`
-- Returns the `Team` instance (which will be set as the current tenant)
-- For unauthenticated/team-less requests (login, register, invitation accept), returns `null` (no tenant context)
+- `getCustomColumns()` override to list all real columns (disables `data` column queries)
+- `encodeAttributes()` / `decodeVirtualColumn()` / `getAfterListeners()` overrides to disable VirtualColumn in single-database mode
+- `SoftDeletes` trait
+- Slug auto-generation from name, used as route key
+- Relations: `members()`, `memberships()`, `invitations()`
 
-#### 1.2 — Team Implements IsTenant
+#### 1.2 — SlugPathTenantResolver
 
-Update `Team` model:
+`App\Multitenancy\SlugPathTenantResolver` extends `Stancl\Tenancy\Resolvers\PathTenantResolver`:
 
-- `implements Spatie\Multitenancy\Contracts\IsTenant`
-- Use `ImplementsTenant` + `UsesMultitenancyConfig` traits
-- Override `getDatabaseName()` for shared database
+- Resolves tenant from `{current_tenant}` route parameter (slug)
+- Returns `Tenant::where('slug', $slug)->firstOrFail()`
+- For non-tenant routes, returns `null` (tenancy not initialized)
 
-#### 1.3 — Update multitenancy.php Config
+#### 1.3 — Middleware Stack
 
-Set:
+- **`InitializeTenancyByPath`** (stancl): Initializes tenancy using the resolved tenant
+- **`ResetTenancy`**: Calls `tenancy()->end()` at request start to clear stale context
+- **`EnsureTenantMembership`**: Checks auth + tenant membership + optional minimum role; auto-switches `current_tenant_id` on the user
 
-- `tenant_finder` → `\App\Multitenancy\TeamTenantFinder::class`
-- `tenant_model` → `\App\Models\Team::class`
-- `switch_tenant_tasks` → `SetSessionTeamId`, `PrefixCacheTask`
+#### 1.4 — Route Wiring
 
-**Important:** The `SetSessionTeamId` switch task must also call `setPermissionsTeamId()` to sync `spatie/laravel-permission`'s active team alongside the PostgreSQL session variable. Both are global static state that must be set in the same switch task.
+Routes prefixed with `{current_tenant}` use middleware chain: `auth`, `verified`, `tenancy`, `EnsureTenantMembership`.
 
-#### 1.4 — Initialization Middleware
+#### 1.5 — Team → Tenant Rename
 
-Create `InitializeTenancy` middleware that uses the TenantFinder and makes the tenant current.
+Full rename: `Team` → `Tenant`, `team_members` → `tenant_members`, `team_invitations` → `tenant_invitations`, `current_team_id` → `current_tenant_id`, `TeamRole` → `TenantRole`, `TeamPermission` → `TenantPermission`, `TeamPolicy` → `TenantPolicy`, `HasTeams` → `HasTenants`, `EnsureTeamMembership` → `EnsureTenantMembership`, `SetTeamUrlDefaults` → `SetTenantUrlDefaults`. All tests in `tests/Feature/Tenants/` (4 test files, 77/77 passing).
 
-#### 1.5 — Middleware Registration & Route Wiring
+#### 1.6 — Config-Driven UI Labels
 
-Add middleware to bootstrap/app.php, wire into route groups.
-
----
-
-### Phase 2: BelongsToTeam Global Scope
-
-**Goal:** Every tenant-scoped model automatically adds `WHERE team_id = ?` to all queries.
-
-#### 2.1 — BelongsToTeam Trait
-
-Create `app/Concerns/BelongsToTeam.php`:
-
-- Applied to any model with a `team_id` column
-- Global scope that filters by current tenant
-- No built-in escape hatch — cross-tenant operations use explicit `Model::withoutGlobalScope('team')` or `DB::table(...)` at each call site
-- `team()` relationship
+`config/tenancy.ui` provides singular/plural/possessive labels for frontend rendering.
 
 ---
 
-### Phase 2.5: spatie/laravel-permission Integration ⏳ NOT STARTED
+### Phase 2: BelongsToTenant Global Scope — DEFERRED
 
-**Status:** Not started. Blocked on decision to integrate spatie/laravel-permission. Task #8 tracks this work.
+**Goal:** Every tenant-scoped model automatically adds `WHERE tenant_id = ?` to all queries.
 
-**Goal:** Replace custom `TeamRole`/`TeamPermission` enum-based authorization with DB-driven roles and permissions via `spatie/laravel-permission`.
+stancl's `BelongsToTenant` trait (`Stancl\Tenancy\Database\Concerns\BelongsToTenant`) is available and configured (`$tenantIdColumn = 'tenant_id'`). Apply `use BelongsToTenant` to business models when they arrive. Escape hatch: `withoutTenancy()` builder macro.
 
-- Install `spatie/laravel-permission`, configure `'teams' => true`, `'team_foreign_key' => 'team_id'`
+**Blocked on:** Business models being created. No models to scope yet.
+
+---
+
+### Phase 2.5: spatie/laravel-permission Integration ⏳ NOT STARTED (Task #9)
+
+**Goal:** Replace `TenantRole`/`TenantPermission` enum-based authorization with DB-driven roles and permissions via `spatie/laravel-permission`.
+
+- Install `spatie/laravel-permission`, configure `'teams' => true`, `'team_foreign_key' => 'tenant_id'`
 - Publish and modify migration for BIGINT columns to match existing schema
-- Create `RolesAndPermissionsSeeder` — seed 3 roles (Owner, Admin, Member) and 7 permissions from existing `TeamPermission` enum values
-- Migration to drop `role` column from `team_members`
+- Create `RolesAndPermissionsSeeder` — seed 3 roles (Owner, Admin, Member) and 7 permissions from existing `TenantPermission` enum values
+- Migration to drop `role` column from `tenant_members` (Task #10)
 - Add `HasRoles` trait to `User` model
-- Update `HasTeams` trait: rewrite `teamRole()`, `hasTeamPermission()`, `ownedTeams()` to use laravel-permission methods (note: `hasTeamPermission($team, $perm)` becomes `$user->hasPermissionTo($perm, $team)` — argument order changes)
-- Update `TeamPolicy` to use `$user->hasPermissionTo(TeamPermission::X, $team)` instead of `$user->hasTeamPermission($team, TeamPermission::X)`
+- Update `HasTenants` trait: rewrite `tenantRole()`, `hasTenantPermission()`, `ownedTenants()` to use laravel-permission methods
+- Update `TenantPolicy` to use `$user->hasPermissionTo(TenantPermission::X, $tenant)`
 - Update `Membership` pivot model: remove `role` cast
-- Update `Team` model: remove `->withPivot(['role'])` from `members()`, rewrite `owner()` to query via `model_has_roles` instead of the dropped `role` column
-- Evaluate whether `TeamRole::level()` and `TeamRole::isAtLeast()` methods are used elsewhere; keep or reimplement as needed
+- Update `Tenant` model: remove `->withPivot(['role'])` from `members()`, rewrite `owner()` to query via `model_has_roles`
 
 ---
 
-### Phase 3: PostgreSQL Row-Level Security
+### Phase 3: PostgreSQL Row-Level Security — DEFERRED
 
 **Goal:** Database-level enforcement prevents cross-tenant data access.
 
-#### 3.1 — SetSessionTeamId Switch Task
+Deferred entirely. Application-level tenancy via stancl/tenancy is the current approach. RLS will be revisited only if database-level enforcement becomes a concrete requirement. When revisited:
 
-Create `app/Multitenancy/Tasks/SetSessionTeamId.php`:
-
-- Implements `SwitchTenantTask`
-- On `makeCurrent`: sets `app.current_team_id` session variable AND calls `setPermissionsTeamId()`
-- On `forgetCurrent`: resets `app.current_team_id` and clears permissions team context
-
-#### 3.2 — RLS Migration
-
-Create migration that enables RLS on tenant-scoped tables and creates isolation policies.
+- Session variable `app.current_tenant_id` set via custom switch task
+- RLS policies use `::bigint` cast (matching BIGINT primary keys)
+- `current_setting('app.current_tenant_id', true)` for safe missing-variable handling
 
 ---
 
-### Phase: Frontend Permission Props
+### Phase: Frontend Permission Props — DEFERRED (Task #9)
 
-**Goal:** Share the current user's role and permissions for the active team via Inertia.
+**Goal:** Share the current user's role and permissions for the active tenant via Inertia.
 
-- Update `HandleInertiaRequests` to share `currentTeamRole` and `currentTeamPermissions` via Inertia shared props
-- Update or replace the `TeamPermissions` data class (`app/Data/TeamPermissions.php`) to use laravel-permission checks (`hasPermissionTo()`) instead of enum-based `hasTeamPermission()` calls
+- Update `HandleInertiaRequests` to share `currentTenantRole` and `currentTenantPermissions` via Inertia shared props
+- Update or replace the permissions data class to use laravel-permission checks instead of enum-based `hasTenantPermission()` calls
+- Blocked on spatie/laravel-permission integration (Task #9)
 
 ---
 
 ## 6. Testing Strategy
 
-### Tenant Isolation Tests
+### Tenant Isolation Tests — Phase 2 (requires business models)
 
 ```php
-test('users in team A cannot see team B data', function () {
-    $teamA = Team::factory()->create();
-    $teamB = Team::factory()->create();
+test('users in tenant A cannot see tenant B data', function () {
+    $tenantA = Tenant::factory()->create();
+    $tenantB = Tenant::factory()->create();
     $user = User::factory()->create();
 
-    $teamA->members()->attach($user, ['role' => TeamRole::Owner->value]);
-    $teamB->members()->attach(User::factory()->create(), ['role' => TeamRole::Owner->value]);
+    $tenantA->members()->attach($user, ['role' => TenantRole::Owner->value]);
+    $tenantB->members()->attach(User::factory()->create(), ['role' => TenantRole::Owner->value]);
 
-    $widgetA = Widget::factory()->for($teamA)->create();
-    $widgetB = Widget::factory()->for($teamB)->create();
+    tenancy()->initialize($tenantA);
 
-    $this->actingAs($user)->withTeamContext($teamA);
-
+    // Business model queries would be scoped by BelongsToTenant
     $widgets = Widget::all();
     expect($widgets)->toHaveCount(1);
-    expect($widgets->first()->id)->toEqual($widgetA->id);
+    expect($widgets->first()->tenant_id)->toEqual($tenantA->id);
 });
 ```
 
-### RLS Verification Tests
+### RLS Verification Tests — DEFERRED
 
-```php
-test('RLS blocks cross-tenant queries at database level', function () {
-    $teamA = Team::factory()->create();
-    $teamB = Team::factory()->create();
+RLS has been deferred. These tests will be written when RLS is implemented. The SQL template must use `::bigint` cast:
 
-    Widget::factory()->for($teamA)->create();
-    Widget::factory()->for($teamB)->create();
-
-    DB::statement("SET app.current_team_id = '{$teamA->id}'");
-
-    $rows = DB::table('widgets')->get();
-    expect($rows)->toHaveCount(1);
-    expect($rows->first()->team_id)->toEqual($teamA->id);
-});
+```sql
+USING (tenant_id = current_setting('app.current_tenant_id')::bigint)
+WITH CHECK (tenant_id = current_setting('app.current_tenant_id')::bigint)
 ```
 
-### laravel-permission Tests
+### laravel-permission Tests — Phase 2 (Task #9)
 
 - **Role/permission seeding verification:** After `RolesAndPermissionsSeeder` runs, verify that `Role::count() === 3` and `Permission::count() === 7`
-- **Per-team role assignment:** Assign a role to a user within a team context (`$user->assignRole(TeamRole::Owner)`) and verify it only applies to that team
-- **Per-team permission check:** Verify `$user->hasPermissionTo(TeamPermission::UpdateTeam, $team)` returns `true` for the assigned team and `false` for another team
-- **Cross-team isolation:** A user with `Owner` role on Team A does not have permissions on Team B
+- **Per-tenant role assignment:** Assign a role to a user within a tenant context and verify it only applies to that tenant
+- **Per-tenant permission check:** Verify `$user->hasPermissionTo(TenantPermission::UpdateTenant, $tenant)` returns `true` for the assigned tenant and `false` for another tenant
+- **Cross-tenant isolation:** A user with `Owner` role on Tenant A does not have permissions on Tenant B
 
-### BelongsToTeam Test Updates
+### BelongsToTenant Test Updates — Phase 2
 
-The 4 existing `withoutTeam` tests in `BelongsToTeamTest.php` (lines 49–111) test the static-flag pattern that is being removed. These should be **removed** and replaced with a test verifying explicit `Model::withoutGlobalScope('team')` works for cross-tenant queries.
+When `BelongsToTenant` is applied to business models, write tests verifying:
+- Global scope filters by current tenant
+- `withoutTenancy()` bypasses the scope for cross-tenant operations
+- Unauthenticated flows are unaffected (stancl's `BelongsToTenant` checks `tenancy()->initialized`)
 
 ### Regression Tests
 
-- All existing `tests/Feature/Teams/*` tests must continue to pass
-- Team creation, invitation, switching, role management remain unchanged
+- All `tests/Feature/Tenants/*` tests continue to pass (4 test files, 77/77 tests)
+- Tenant creation, invitation, switching, role management remain unchanged
+- `TenantResolutionTest` verifies null-safe behavior across tenant routes, non-tenant routes, and sequential requests
 
 ---
 
 ## 7. Risks & Mitigations
 
-| Risk                                             | Impact | Mitigation                                                                                                                                |
-| ------------------------------------------------ | ------ | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| RLS policy blocks legitimate admin operations    | High   | Cross-tenant operations use explicit unscoped queries (`Model::withoutGlobalScope('team')` or `DB::table(...)`). No convenience escape hatch — explicit intent required at each call site. |
-| BelongsToTeam scope breaks unauthenticated flows | High   | Scope gracefully returns unfiltered when no tenant is current; test all auth flows                                                        |
-| Queue jobs lose tenant context                   | Medium | `queues_are_tenant_aware_by_default` is already enabled; explicitly test                                                                  |
-| Performance of RLS session variable lookup       | Low    | `current_setting()` is in-memory, negligible overhead                                                                                     |
-| Existing tests break due to tenant requirement   | Medium | Tests set up proper tenant context via `$team->makeCurrent()` or use explicit `Model::withoutGlobalScope('team')` where unscoped access is needed. |
-| laravel-permission team context falls out of sync with multitenancy tenant | High | `SetSessionTeamId` switch task calls both `SET SESSION app.current_team_id` and `setPermissionsTeamId()` — single point of sync |
-| Performance of role/permission queries | Medium | laravel-permission caches roles/permissions per request; `PrefixCacheTask` handles cross-request cache |
+| Risk                                                               | Impact | Mitigation                                                                                                              |
+| ------------------------------------------------------------------ | ------ | ----------------------------------------------------------------------------------------------------------------------- |
+| `BelongsToTenant` scope breaks unauthenticated flows               | High   | stancl's scope checks `tenancy()->initialized`; `ResetTenancy` clears context. `TenantResolutionTest` covers null-safe paths. |
+| `tenant()` returns stale context between requests in tests         | Medium | `ResetTenancy` middleware clears stale context at request start. Tests must call `tenancy()->end()` in teardown.        |
+| spatie/laravel-permission team context sync (Phase 2)              | High   | Deferred to Task #9. When implemented, single switch task sets both tenant context and permissions team ID.             |
+| stancl VirtualColumn `data` column issue in single-DB mode         | Medium | Mitigated by overriding `encodeAttributes()`, `decodeVirtualColumn()`, `getAfterListeners()` on Tenant model.          |
+| Existing tests break due to tenant requirement                     | Medium | Tests set up proper tenant context via `tenancy()->initialize()`. Non-tenant routes don't require tenancy.              |
+| Performance of role/permission queries (Phase 2)                   | Medium | laravel-permission caches per request; stancl queue bootstrapper handles cross-request context.                         |
 
 ---
 
@@ -391,39 +381,34 @@ The following corrections were identified during implementation of this PRD.
 
 **Resolved (2026-08-14):** All tables use BIGINT auto-increment IDs. stancl/tenancy's `id_generator` config is set to `null` to preserve BIGINT keys. The `Tenant` model's `getCustomColumns()` override ensures stancl doesn't attempt UUID generation or `data` column queries.
 
-**Original Finding:** The PRD assumed `teams.id` uses ULID (UUID-like) based on the plan's description. The actual schema uses `$table->id()` which creates a **BIGSERIAL/BIGINT** auto-incrementing primary key. All foreign key references (`team_members.team_id`, `team_members.user_id`, `team_invitations.team_id`, `users.current_team_id`) are also BIGINT.
+**Original Finding:** The PRD assumed `tenants.id` uses ULID (UUID-like) based on the plan's description. The actual schema uses `$table->id()` which creates a **BIGSERIAL/BIGINT** auto-incrementing primary key. All foreign key references (`tenant_members.tenant_id`, `tenant_members.user_id`, `tenant_invitations.tenant_id`, `users.current_tenant_id`) are also BIGINT.
 
-**Impact:**
-
-- The RLS policy template in the migration (`2026_06_09_133750_add_rls_policies_for_tenant_scoped_tables`) uses `current_setting('app.current_team_id')::uuid`, which will fail at runtime because the column type is BIGINT, not UUID. When tenant-scoped tables are added to the `TENANT_SCOPED_TABLES` array, this policy will throw a PostgreSQL type cast error.
-- The SQL template in Section 4 must read `team_id BIGINT NOT NULL REFERENCES teams(id) ON DELETE CASCADE`, not `UUID`.
-
-**Remediation:** Change the cast from `::uuid` to `::bigint` in the RLS migration before adding any tables to `TENANT_SCOPED_TABLES`:
+**Impact:** The RLS policy template (when implemented) must use `::bigint` cast, not `::uuid`:
 
 ```sql
-USING (team_id = current_setting('app.current_team_id')::bigint)
-WITH CHECK (team_id = current_setting('app.current_team_id')::bigint)
+USING (tenant_id = current_setting('app.current_tenant_id')::bigint)
+WITH CHECK (tenant_id = current_setting('app.current_tenant_id')::bigint)
 ```
 
-### 8.2 — TenantRequiredException is Unused
+### 8.2 — TenantRequiredException is N/A
 
-**Finding:** `app/Exceptions/TenantRequiredException.php` was created per the plan but is not thrown anywhere in the codebase. The `BelongsToTeam` trait's global scope closure silently returns without filtering when `app('currentTenant')` is null — it does not throw.
+**Finding:** `app/Exceptions/TenantRequiredException.php` was created during the spatie/laravel-multitenancy implementation plan but was deleted during the team→tenant rename. The current stancl-based implementation uses `tenancy()->initialized` checks and `ResetTenancy` middleware instead. No exception class is needed — stancl's `BelongsToTenant` scope silently returns unfiltered when tenancy is not initialized.
 
-**Decision:** The silent-no-filter behavior is intentional and matches the plan's guidance ("Scope gracefully returns unfiltered when no tenant is current"). The exception class is a placeholder for future use if a stricter mode is needed. Leave it in place but unused.
+**Status:** N/A (file deleted during rename; behavior replaced by stancl defaults).
 
-### 8.3 — SetSessionTeamId SQL Parameterization
+### 8.3 — SetSessionTeamId SQL Parameterization is N/A
 
-**Finding:** PostgreSQL's PDO driver does not support parameterized queries for `SET SESSION` statements. The initial implementation used a parameterized approach (`DB::statement('SET SESSION app.current_team_id = ?', [$id])`) which failed with a syntax error. The working implementation concatenates the team ID directly into the SQL string.
+**Finding:** The `SetSessionTeamId` switch task was part of the spatie/laravel-multitenancy + RLS architecture. It was deleted during the pivot to stancl/tenancy. RLS has been deferred entirely.
 
-**Impact:** Since `teams.id` is BIGINT (numeric), SQL injection is not possible through this code path. If the primary key type changes to a string (UUID/ULID) in the future, the concatenation would need to be escaped/validated.
+**Status:** N/A (file deleted; RLS deferred).
 
 ### 8.4 — $table->id() vs ULID for All Tables
 
-**Finding:** The entire database uses `$table->id()` (BIGINT) for primary keys and `$table->foreignId()` for foreign keys. There is no ULID usage anywhere. This is consistent and simplifies RLS (integer comparison is cheaper than UUID). Future tenant-scoped models should continue this convention:
+**Finding:** The entire database uses `$table->id()` (BIGINT) for primary keys and `$table->foreignId()` for foreign keys. There is no ULID usage anywhere. This is consistent and simplifies future RLS (integer comparison is cheaper than UUID). Future tenant-scoped models should continue this convention:
 
 ```php
 $table->id();
-$table->foreignId('team_id')->constrained()->cascadeOnDelete();
+$table->foreignId('tenant_id')->constrained()->cascadeOnDelete();
 ```
 
 ---
@@ -440,17 +425,15 @@ The following findings were identified during follow-up review of the uncommitte
 
 ### 9.2 — RLS Policy Template Still Uses UUID Casts ✅ RESOLVED
 
-**Resolved (2026-08-14):** RLS has been deferred. The project uses stancl/tenancy's application-level tenancy (`BelongsToTenant` trait + `InitializeTenancyByPath` middleware) instead of PostgreSQL Row-Level Security. The RLS migration and related tasks (#3, #7) are closed. When RLS is revisited in the future, the cast must be `::bigint` to match the BIGINT primary keys.
+**Resolved (2026-08-14):** RLS has been deferred. The project uses stancl/tenancy's application-level tenancy instead of PostgreSQL Row-Level Security. The RLS migration and related tasks (#3, #7) are closed. When RLS is revisited in the future, the cast must be `::bigint` to match the BIGINT primary keys.
 
 **Original Finding:** The RLS migration still casts `current_setting('app.current_team_id')` to `uuid`, even though `teams.id` and all current `team_id` references are BIGINT.
 
-The RLS policy should also define missing/no-current-tenant behavior explicitly. PostgreSQL-safe handling such as `current_setting('app.current_team_id', true)` should be considered so missing session variables fail closed or behave intentionally rather than erroring unexpectedly.
-
 ### 9.3 — ID Strategy Should Stay BIGINT For Now
 
-The current schema, migrations, foreign keys, route model binding, factories, and RLS policy design already use `$table->id()` and `foreignId()`. The pragmatic Phase 1 decision is to keep internal BIGINT primary keys.
+The current schema, migrations, foreign keys, route model binding, factories, and tenancy configuration already use `$table->id()` and `foreignId()`. The pragmatic decision is to keep internal BIGINT primary keys.
 
-Revisit ULID/UUID or explicit public/client-generated identifiers only if offline/client-side record creation, distributed writes, database merging, or public opaque IDs become real requirements. Any revisit must account for RLS policies, route model binding, existing foreign keys, factories, tests, and API payloads.
+Revisit ULID/UUID or explicit public/client-generated identifiers only if offline/client-side record creation, distributed writes, database merging, or public opaque IDs become real requirements. Any revisit must account for stancl's `id_generator` config, route model binding, existing foreign keys, factories, tests, and API payloads.
 
 ### 9.4 — Success Criteria Overstate Phase 1 Deliverability ✅ RESOLVED
 
