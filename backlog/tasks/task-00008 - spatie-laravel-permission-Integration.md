@@ -8,7 +8,7 @@ labels:
   - multitenancy
   - permissions
   - laravel-permission
-dependencies: []
+dependencies: ['TASK-00005']
 priority: high
 ---
 

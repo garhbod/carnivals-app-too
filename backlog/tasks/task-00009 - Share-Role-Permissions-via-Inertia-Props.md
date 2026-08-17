@@ -8,7 +8,7 @@ labels:
   - inertia
   - permissions
   - frontend
-dependencies: []
+dependencies: ['TASK-00008']
 priority: medium
 ---
 
