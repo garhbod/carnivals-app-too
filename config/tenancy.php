@@ -6,6 +6,7 @@ use App\Models\Tenant;
 use Stancl\Tenancy\Bootstrappers\FilesystemTenancyBootstrapper;
 use Stancl\Tenancy\Bootstrappers\QueueTenancyBootstrapper;
 use Stancl\Tenancy\Database\Models\Domain;
+use Stancl\Tenancy\Features\ViteBundler;
 use Stancl\Tenancy\TenantDatabaseManagers\MySQLDatabaseManager;
 use Stancl\Tenancy\TenantDatabaseManagers\PostgreSQLDatabaseManager;
 use Stancl\Tenancy\TenantDatabaseManagers\SQLiteDatabaseManager;
@@ -62,7 +63,9 @@ return [
         'prefixed_connections' => [],
     ],
 
-    'features' => [],
+    'features' => [
+        ViteBundler::class,
+    ],
 
     'routes' => false,
 
