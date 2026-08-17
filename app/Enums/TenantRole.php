@@ -40,20 +40,6 @@ enum TenantRole: string implements RoleEnum
         return in_array($permission, $this->permissions());
     }
 
-    public function level(): int
-    {
-        return match ($this) {
-            self::Owner => 3,
-            self::Admin => 2,
-            self::Member => 1,
-        };
-    }
-
-    public function isAtLeast(TenantRole $role): bool
-    {
-        return $this->level() >= $role->level();
-    }
-
     /** @return array<array{value: string, label: string}> */
     public static function assignable(): array
     {

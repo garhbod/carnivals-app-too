@@ -57,7 +57,7 @@ updated_date: '2026-08-15'
 | --------------------------------------------------------------- | ---------- |
 | Tenant model (id, name, slug, is_personal, soft deletes)        | Mature     |
 | User-Tenant many-to-many via tenant_members pivot with role     | Mature     |
-| TenantRole enum (Owner=3, Admin=2, Member=1)                   | Mature     |
+| TenantRole enum (Owner, Admin, Member)                         | Mature     |
 | TenantPermission enum (7 granular permissions)                  | Mature     |
 | TenantPolicy with full authorization checks                     | Mature     |
 | Tenant invitations (code-based, 3-day expiry, email notification) | Mature     |
@@ -134,7 +134,7 @@ This project uses **stancl/tenancy in single-database mode** with all tenant dat
 
 `TenantRole` and `TenantPermission` enums provide in-memory role and permission checks:
 
-- `TenantRole` (Owner=3, Admin=2, Member=1) with `isAtLeast()`, `permissions()`, `hasPermission()`, `assignable()` methods
+- `TenantRole` (Owner, Admin, Member) with `permissions()`, `hasPermission()`, `assignable()` methods
 - `TenantPermission` (7 cases: UpdateTenant, DeleteTenant, AddMember, UpdateMember, RemoveMember, CreateInvitation, CancelInvitation)
 - Roles stored on `tenant_members.role` column, cast to `TenantRole` enum via the `Membership` pivot model
 - `HasTenants` trait on `User` model provides `toTenantPermissions()` and `hasTenantPermission()` methods
