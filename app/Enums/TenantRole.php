@@ -2,7 +2,10 @@
 
 namespace App\Enums;
 
-enum TenantRole: string
+use App\Enums\Contracts\PermissionEnum;
+use App\Enums\Contracts\RoleEnum;
+
+enum TenantRole: string implements RoleEnum
 {
     case Owner = 'owner';
     case Admin = 'admin';
@@ -13,7 +16,12 @@ enum TenantRole: string
         return ucfirst($this->value);
     }
 
-    /** @return array<TenantPermission> */
+    public function isSystem(): bool
+    {
+        return true;
+    }
+
+    /** @return array<PermissionEnum> */
     public function permissions(): array
     {
         return match ($this) {
