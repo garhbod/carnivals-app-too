@@ -1,14 +1,16 @@
 ---
 id: TASK-00008
 title: spatie/laravel-permission Integration
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-06-16 02:00'
+updated_date: '2026-08-18 23:44'
 labels:
   - multitenancy
   - permissions
   - laravel-permission
-dependencies: ['TASK-00005']
+dependencies:
+  - TASK-00005
 priority: high
 ---
 
