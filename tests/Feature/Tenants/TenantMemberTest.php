@@ -9,8 +9,8 @@ test('tenant member roles can be updated by owners', function () {
     $member = User::factory()->create();
     $tenant = Tenant::factory()->create();
 
-    $tenant->members()->attach($owner, ['role' => TenantRole::Owner->value]);
-    $tenant->members()->attach($member, ['role' => TenantRole::Member->value]);
+    $tenant->addMember($owner, TenantRole::Owner);
+    $tenant->addMember($member, TenantRole::Member);
 
     $response = $this
         ->actingAs($owner)
@@ -29,9 +29,9 @@ test('tenant member roles cannot be updated by non owners', function () {
     $member = User::factory()->create();
     $tenant = Tenant::factory()->create();
 
-    $tenant->members()->attach($owner, ['role' => TenantRole::Owner->value]);
-    $tenant->members()->attach($admin, ['role' => TenantRole::Admin->value]);
-    $tenant->members()->attach($member, ['role' => TenantRole::Member->value]);
+    $tenant->addMember($owner, TenantRole::Owner);
+    $tenant->addMember($admin, TenantRole::Admin);
+    $tenant->addMember($member, TenantRole::Member);
 
     $response = $this
         ->actingAs($admin)
@@ -47,8 +47,8 @@ test('tenant members can be removed by owners', function () {
     $member = User::factory()->create();
     $tenant = Tenant::factory()->create();
 
-    $tenant->members()->attach($owner, ['role' => TenantRole::Owner->value]);
-    $tenant->members()->attach($member, ['role' => TenantRole::Member->value]);
+    $tenant->addMember($owner, TenantRole::Owner);
+    $tenant->addMember($member, TenantRole::Member);
 
     $response = $this
         ->actingAs($owner)
@@ -65,9 +65,9 @@ test('tenant members cannot be removed by non owners', function () {
     $member = User::factory()->create();
     $tenant = Tenant::factory()->create();
 
-    $tenant->members()->attach($owner, ['role' => TenantRole::Owner->value]);
-    $tenant->members()->attach($admin, ['role' => TenantRole::Admin->value]);
-    $tenant->members()->attach($member, ['role' => TenantRole::Member->value]);
+    $tenant->addMember($owner, TenantRole::Owner);
+    $tenant->addMember($admin, TenantRole::Admin);
+    $tenant->addMember($member, TenantRole::Member);
 
     $response = $this
         ->actingAs($admin)
@@ -80,7 +80,7 @@ test('tenant owner cannot be removed', function () {
     $owner = User::factory()->create();
     $tenant = Tenant::factory()->create();
 
-    $tenant->members()->attach($owner, ['role' => TenantRole::Owner->value]);
+    $tenant->addMember($owner, TenantRole::Owner);
 
     $response = $this
         ->actingAs($owner)
@@ -96,8 +96,8 @@ test('tenant member role cannot be set to owner', function () {
     $member = User::factory()->create();
     $tenant = Tenant::factory()->create();
 
-    $tenant->members()->attach($owner, ['role' => TenantRole::Owner->value]);
-    $tenant->members()->attach($member, ['role' => TenantRole::Member->value]);
+    $tenant->addMember($owner, TenantRole::Owner);
+    $tenant->addMember($member, TenantRole::Member);
 
     $response = $this
         ->actingAs($owner)
@@ -116,8 +116,8 @@ test('removed member current tenant is set to personal tenant', function () {
     $personalTenant = $member->personalTenant();
     $tenant = Tenant::factory()->create();
 
-    $tenant->members()->attach($owner, ['role' => TenantRole::Owner->value]);
-    $tenant->members()->attach($member, ['role' => TenantRole::Member->value]);
+    $tenant->addMember($owner, TenantRole::Owner);
+    $tenant->addMember($member, TenantRole::Member);
 
     $member->update(['current_tenant_id' => $tenant->id]);
 

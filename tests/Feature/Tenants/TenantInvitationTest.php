@@ -12,7 +12,7 @@ test('tenant invitations can be created', function () {
     $owner = User::factory()->create();
     $tenant = Tenant::factory()->create();
 
-    $tenant->members()->attach($owner, ['role' => TenantRole::Owner->value]);
+    $tenant->addMember($owner, TenantRole::Owner);
 
     $response = $this
         ->actingAs($owner)
@@ -37,8 +37,8 @@ test('tenant invitations can be created by admins', function () {
     $admin = User::factory()->create();
     $tenant = Tenant::factory()->create();
 
-    $tenant->members()->attach($owner, ['role' => TenantRole::Owner->value]);
-    $tenant->members()->attach($admin, ['role' => TenantRole::Admin->value]);
+    $tenant->addMember($owner, TenantRole::Owner);
+    $tenant->addMember($admin, TenantRole::Admin);
 
     $response = $this
         ->actingAs($admin)
@@ -57,8 +57,8 @@ test('existing tenant members cannot be invited', function () {
     $member = User::factory()->create(['email' => 'member@example.com']);
     $tenant = Tenant::factory()->create();
 
-    $tenant->members()->attach($owner, ['role' => TenantRole::Owner->value]);
-    $tenant->members()->attach($member, ['role' => TenantRole::Member->value]);
+    $tenant->addMember($owner, TenantRole::Owner);
+    $tenant->addMember($member, TenantRole::Member);
 
     $response = $this
         ->actingAs($owner)
@@ -75,7 +75,7 @@ test('duplicate invitations cannot be created', function () {
 
     $owner = User::factory()->create();
     $tenant = Tenant::factory()->create();
-    $tenant->members()->attach($owner, ['role' => TenantRole::Owner->value]);
+    $tenant->addMember($owner, TenantRole::Owner);
 
     TenantInvitation::factory()->create([
         'tenant_id' => $tenant->id,
@@ -98,8 +98,8 @@ test('tenant invitations cannot be created by members', function () {
     $member = User::factory()->create();
     $tenant = Tenant::factory()->create();
 
-    $tenant->members()->attach($owner, ['role' => TenantRole::Owner->value]);
-    $tenant->members()->attach($member, ['role' => TenantRole::Member->value]);
+    $tenant->addMember($owner, TenantRole::Owner);
+    $tenant->addMember($member, TenantRole::Member);
 
     $response = $this
         ->actingAs($member)
@@ -115,7 +115,7 @@ test('tenant invitations can be cancelled by owners', function () {
     $owner = User::factory()->create();
     $tenant = Tenant::factory()->create();
 
-    $tenant->members()->attach($owner, ['role' => TenantRole::Owner->value]);
+    $tenant->addMember($owner, TenantRole::Owner);
 
     $invitation = TenantInvitation::factory()->create([
         'tenant_id' => $tenant->id,
@@ -138,7 +138,7 @@ test('tenant invitations can be accepted', function () {
     $invitedUser = User::factory()->create(['email' => 'invited@example.com']);
     $tenant = Tenant::factory()->create();
 
-    $tenant->members()->attach($owner, ['role' => TenantRole::Owner->value]);
+    $tenant->addMember($owner, TenantRole::Owner);
 
     $invitation = TenantInvitation::factory()->create([
         'tenant_id' => $tenant->id,
@@ -162,7 +162,7 @@ test('tenant invitations cannot be accepted by uninvited user', function () {
     $uninvitedUser = User::factory()->create(['email' => 'uninvited@example.com']);
     $tenant = Tenant::factory()->create();
 
-    $tenant->members()->attach($owner, ['role' => TenantRole::Owner->value]);
+    $tenant->addMember($owner, TenantRole::Owner);
 
     $invitation = TenantInvitation::factory()->create([
         'tenant_id' => $tenant->id,
@@ -184,7 +184,7 @@ test('expired invitations cannot be accepted', function () {
     $invitedUser = User::factory()->create(['email' => 'invited@example.com']);
     $tenant = Tenant::factory()->create();
 
-    $tenant->members()->attach($owner, ['role' => TenantRole::Owner->value]);
+    $tenant->addMember($owner, TenantRole::Owner);
 
     $invitation = TenantInvitation::factory()->expired()->create([
         'tenant_id' => $tenant->id,

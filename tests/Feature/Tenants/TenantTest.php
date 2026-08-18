@@ -54,7 +54,7 @@ test('the tenant edit page can be rendered', function () {
     $user = User::factory()->create();
     $tenant = Tenant::factory()->create();
 
-    $tenant->members()->attach($user, ['role' => TenantRole::Owner->value]);
+    $tenant->addMember($user, TenantRole::Owner);
 
     $response = $this
         ->actingAs($user)
@@ -67,7 +67,7 @@ test('tenants can be updated by owners', function () {
     $user = User::factory()->create();
     $tenant = Tenant::factory()->create(['name' => 'Original Name']);
 
-    $tenant->members()->attach($user, ['role' => TenantRole::Owner->value]);
+    $tenant->addMember($user, TenantRole::Owner);
 
     $response = $this
         ->actingAs($user)
@@ -88,8 +88,8 @@ test('tenants cannot be updated by members', function () {
     $member = User::factory()->create();
     $tenant = Tenant::factory()->create();
 
-    $tenant->members()->attach($owner, ['role' => TenantRole::Owner->value]);
-    $tenant->members()->attach($member, ['role' => TenantRole::Member->value]);
+    $tenant->addMember($owner, TenantRole::Owner);
+    $tenant->addMember($member, TenantRole::Member);
 
     $response = $this
         ->actingAs($member)
@@ -104,7 +104,7 @@ test('tenants can be deleted by owners', function () {
     $user = User::factory()->create();
     $tenant = Tenant::factory()->create();
 
-    $tenant->members()->attach($user, ['role' => TenantRole::Owner->value]);
+    $tenant->addMember($user, TenantRole::Owner);
 
     $response = $this
         ->actingAs($user)
@@ -123,7 +123,7 @@ test('tenant deletion requires name confirmation', function () {
     $user = User::factory()->create();
     $tenant = Tenant::factory()->create();
 
-    $tenant->members()->attach($user, ['role' => TenantRole::Owner->value]);
+    $tenant->addMember($user, TenantRole::Owner);
 
     $response = $this
         ->actingAs($user)
@@ -143,13 +143,13 @@ test('deleting current tenant switches to alphabetically first remaining tenant'
     $user = User::factory()->create(['name' => 'Mike']);
 
     $zuluTenant = Tenant::factory()->create(['name' => 'Zulu Tenant']);
-    $zuluTenant->members()->attach($user, ['role' => TenantRole::Owner->value]);
+    $zuluTenant->addMember($user, TenantRole::Owner);
 
     $alphaTenant = Tenant::factory()->create(['name' => 'Alpha Tenant']);
-    $alphaTenant->members()->attach($user, ['role' => TenantRole::Owner->value]);
+    $alphaTenant->addMember($user, TenantRole::Owner);
 
     $betaTenant = Tenant::factory()->create(['name' => 'Beta Tenant']);
-    $betaTenant->members()->attach($user, ['role' => TenantRole::Owner->value]);
+    $betaTenant->addMember($user, TenantRole::Owner);
 
     $user->update(['current_tenant_id' => $zuluTenant->id]);
 
@@ -172,7 +172,7 @@ test('deleting current tenant falls back to personal tenant when alphabetically 
     $user = User::factory()->create();
     $personalTenant = $user->personalTenant();
     $tenant = Tenant::factory()->create(['name' => 'Zulu Tenant']);
-    $tenant->members()->attach($user, ['role' => TenantRole::Owner->value]);
+    $tenant->addMember($user, TenantRole::Owner);
 
     $user->update(['current_tenant_id' => $tenant->id]);
 
@@ -195,7 +195,7 @@ test('deleting non current tenant leaves current tenant unchanged', function () 
     $user = User::factory()->create();
     $personalTenant = $user->personalTenant();
     $tenant = Tenant::factory()->create();
-    $tenant->members()->attach($user, ['role' => TenantRole::Owner->value]);
+    $tenant->addMember($user, TenantRole::Owner);
 
     $user->update(['current_tenant_id' => $personalTenant->id]);
 
@@ -219,8 +219,8 @@ test('deleting tenant switches other affected users to their personal tenant', f
     $member = User::factory()->create();
 
     $tenant = Tenant::factory()->create();
-    $tenant->members()->attach($owner, ['role' => TenantRole::Owner->value]);
-    $tenant->members()->attach($member, ['role' => TenantRole::Member->value]);
+    $tenant->addMember($owner, TenantRole::Owner);
+    $tenant->addMember($member, TenantRole::Member);
 
     $owner->update(['current_tenant_id' => $tenant->id]);
     $member->update(['current_tenant_id' => $tenant->id]);
@@ -260,8 +260,8 @@ test('tenants cannot be deleted by non owners', function () {
     $member = User::factory()->create();
     $tenant = Tenant::factory()->create();
 
-    $tenant->members()->attach($owner, ['role' => TenantRole::Owner->value]);
-    $tenant->members()->attach($member, ['role' => TenantRole::Member->value]);
+    $tenant->addMember($owner, TenantRole::Owner);
+    $tenant->addMember($member, TenantRole::Member);
 
     $response = $this
         ->actingAs($member)
@@ -276,7 +276,7 @@ test('users can switch tenants', function () {
     $user = User::factory()->create();
     $tenant = Tenant::factory()->create();
 
-    $tenant->members()->attach($user, ['role' => TenantRole::Member->value]);
+    $tenant->addMember($user, TenantRole::Member);
 
     $response = $this
         ->actingAs($user)
