@@ -70,6 +70,9 @@ class TenantInvitationController extends Controller
                 ['role' => $invitation->role],
             );
 
+            setPermissionsTeamId($tenant->id);
+            $user->syncRoles($invitation->role->value);
+
             $invitation->update(['accepted_at' => now()]);
 
             $user->switchTenant($tenant);

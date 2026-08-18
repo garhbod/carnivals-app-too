@@ -27,6 +27,9 @@ class TenantMemberController extends Controller
             ->firstOrFail()
             ->update(['role' => $newRole]);
 
+        setPermissionsTeamId($tenant->id);
+        $user->syncRoles($newRole->value);
+
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Member role updated.')]);
 
         return to_route('tenants.edit', ['tenant' => $tenant->slug]);
@@ -44,6 +47,9 @@ class TenantMemberController extends Controller
         $tenant->memberships()
             ->where('user_id', $user->id)
             ->delete();
+
+        setPermissionsTeamId($tenant->id);
+        $user->roles()->get()->each(fn ($role) => $user->removeRole($role));
 
         if ($user->isCurrentTenant($tenant)) {
             $user->switchTenant($user->personalTenant());

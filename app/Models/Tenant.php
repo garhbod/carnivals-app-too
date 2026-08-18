@@ -79,6 +79,15 @@ class Tenant extends StanclTenant
             ->withTimestamps();
     }
 
+    public function addMember(User $user, TenantRole $role): void
+    {
+        $this->members()->attach($user, ['role' => $role->value]);
+
+        setPermissionsTeamId($this->id);
+        $user->unsetRelation('roles');
+        $user->assignRole($role->value);
+    }
+
     /** @return HasMany<Membership, $this> */
     public function memberships(): HasMany
     {

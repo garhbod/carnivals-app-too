@@ -17,10 +17,7 @@ class CreateTenant
                 'is_personal' => $isPersonal,
             ]);
 
-            $tenant->memberships()->create([
-                'user_id' => $user->id,
-                'role' => TenantRole::Owner,
-            ]);
+            $tenant->addMember($user, TenantRole::Owner);
 
             $user->switchTenant($tenant);
 

@@ -128,6 +128,9 @@ class TenantController extends Controller
 
             $tenant->invitations()->delete();
             $tenant->memberships()->delete();
+            DB::table('model_has_roles')
+                ->where('tenant_id', $tenant->id)
+                ->delete();
             $tenant->delete();
         });
 

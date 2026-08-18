@@ -22,6 +22,8 @@ class ResetTenancy
             tenancy()->end();
         }
 
+        setPermissionsTeamId(null);
+
         return $next($request);
     }
 }

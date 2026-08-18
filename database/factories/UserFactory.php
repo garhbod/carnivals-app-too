@@ -48,9 +48,7 @@ class UserFactory extends Factory
                 'name' => $user->name."'s Tenant",
             ]);
 
-            $tenant->members()->attach($user, [
-                'role' => TenantRole::Owner->value,
-            ]);
+            $tenant->addMember($user, TenantRole::Owner);
 
             $user->switchTenant($tenant);
         });

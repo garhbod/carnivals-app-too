@@ -8,12 +8,14 @@ use App\Enums\TenantPermission;
 use App\Enums\TenantRole;
 use App\Models\Membership;
 use App\Models\Tenant;
+use Closure;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\URL;
+use Spatie\Permission\PermissionRegistrar;
 
 trait HasTenants
 {
@@ -68,6 +70,8 @@ trait HasTenants
 
         URL::defaults(['current_tenant' => $tenant->slug]);
 
+        setPermissionsTeamId($tenant->id);
+
         return true;
     }
 
@@ -88,10 +92,11 @@ trait HasTenants
 
     public function tenantRole(Tenant $tenant): ?TenantRole
     {
-        return $this->tenantMemberships()
-            ->where('tenant_id', $tenant->id)
-            ->first()
-            ?->role;
+        return $this->withTenantContext($tenant, function () {
+            $role = $this->roles()->first();
+
+            return $role ? TenantRole::tryFrom($role->name) : null;
+        });
     }
 
     /** @return Collection<int, UserTenant> */
@@ -121,17 +126,15 @@ trait HasTenants
 
     public function toTenantPermissions(Tenant $tenant): TenantPermissions
     {
-        $role = $this->tenantRole($tenant);
-
-        return new TenantPermissions(
-            canUpdateTenant: $role?->hasPermission(TenantPermission::UpdateTenant) ?? false,
-            canDeleteTenant: $role?->hasPermission(TenantPermission::DeleteTenant) ?? false,
-            canAddMember: $role?->hasPermission(TenantPermission::AddMember) ?? false,
-            canUpdateMember: $role?->hasPermission(TenantPermission::UpdateMember) ?? false,
-            canRemoveMember: $role?->hasPermission(TenantPermission::RemoveMember) ?? false,
-            canCreateInvitation: $role?->hasPermission(TenantPermission::CreateInvitation) ?? false,
-            canCancelInvitation: $role?->hasPermission(TenantPermission::CancelInvitation) ?? false,
-        );
+        return $this->withTenantContext($tenant, fn () => new TenantPermissions(
+            canUpdateTenant: $this->hasPermissionTo(TenantPermission::UpdateTenant->value),
+            canDeleteTenant: $this->hasPermissionTo(TenantPermission::DeleteTenant->value),
+            canAddMember: $this->hasPermissionTo(TenantPermission::AddMember->value),
+            canUpdateMember: $this->hasPermissionTo(TenantPermission::UpdateMember->value),
+            canRemoveMember: $this->hasPermissionTo(TenantPermission::RemoveMember->value),
+            canCreateInvitation: $this->hasPermissionTo(TenantPermission::CreateInvitation->value),
+            canCancelInvitation: $this->hasPermissionTo(TenantPermission::CancelInvitation->value),
+        ));
     }
 
     public function fallbackTenant(?Tenant $excluding = null): ?Tenant
@@ -144,6 +147,21 @@ trait HasTenants
 
     public function hasTenantPermission(Tenant $tenant, TenantPermission $permission): bool
     {
-        return $this->tenantRole($tenant)?->hasPermission($permission) ?? false;
+        return $this->withTenantContext($tenant, fn () => $this->hasPermissionTo($permission->value));
+    }
+
+    protected function withTenantContext(Tenant $tenant, Closure $callback): mixed
+    {
+        $registrar = app(PermissionRegistrar::class);
+        $original = $registrar->getPermissionsTeamId();
+        $registrar->setPermissionsTeamId($tenant->id);
+        $this->unsetRelation('roles');
+
+        try {
+            return $callback();
+        } finally {
+            $registrar->setPermissionsTeamId($original);
+            $this->unsetRelation('roles');
+        }
     }
 }

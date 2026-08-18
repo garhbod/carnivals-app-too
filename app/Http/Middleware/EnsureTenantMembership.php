@@ -20,6 +20,8 @@ class EnsureTenantMembership
 
         abort_if(! $user || ! $tenant || ! $user->belongsToTenant($tenant), 403);
 
+        setPermissionsTeamId($tenant->id);
+
         if ($request->route('current_tenant') && ! $user->isCurrentTenant($tenant)) {
             $user->switchTenant($tenant);
         }

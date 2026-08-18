@@ -35,11 +35,6 @@ enum TenantRole: string implements RoleEnum
         };
     }
 
-    public function hasPermission(TenantPermission $permission): bool
-    {
-        return in_array($permission, $this->permissions());
-    }
-
     /** @return array<array{value: string, label: string}> */
     public static function assignable(): array
     {
