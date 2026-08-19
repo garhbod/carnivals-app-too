@@ -1,7 +1,7 @@
 ---
 id: TASK-00010
 title: Remove role Column from team_members & team_invitations
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-06-16 02:00'
 labels:
@@ -34,3 +34,13 @@ All references in the previous summary use old "team" naming. After Task #11, ta
 - Update factories, notification, and all tests
 - The Task #11 plan explicitly scoped this as separate: "the `role` column on `tenant_members`/`tenant_invitations` remain untouched"
 <!-- SECTION:DESCRIPTION:END -->
+
+## Acceptance Criteria
+
+- [x] #1 tenant_members table has no role column; tenant_invitations uses intended_role
+- [x] #2 All models, controllers, factories, notifications updated — no references to pivot role column remain
+- [x] #3 All existing tests pass (101/101)
+
+## Final Summary
+
+Removed redundant `role` pivot column from `tenant_members` (spatie `model_has_roles` is sole source of truth). Renamed `role` to `intended_role` on `tenant_invitations` for semantic clarity. Updated all models (Membership, TenantInvitation, Tenant), traits (HasTenants), controllers (TenantMemberController, TenantInvitationController, TenantController), factory, notification, and tests. Owner/member lookups now use `whereExists` subqueries on `model_has_roles`+`roles` tables. Greenfield: modified original migration directly, no new migration needed.

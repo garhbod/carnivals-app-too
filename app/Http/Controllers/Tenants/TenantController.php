@@ -61,8 +61,8 @@ class TenantController extends Controller
                 'name' => $member->name,
                 'email' => $member->email,
                 'avatar' => $member->avatar ?? null,
-                'role' => $member->pivot->role->value,
-                'role_label' => $member->pivot->role->label(),
+                'role' => $member->tenantRole($tenant)?->value,
+                'role_label' => $member->tenantRole($tenant)?->label(),
             ]),
             'invitations' => $tenant->invitations()
                 ->whereNull('accepted_at')
@@ -70,8 +70,8 @@ class TenantController extends Controller
                 ->map(fn ($invitation) => [
                     'code' => $invitation->code,
                     'email' => $invitation->email,
-                    'role' => $invitation->role->value,
-                    'role_label' => $invitation->role->label(),
+                    'role' => $invitation->intended_role->value,
+                    'role_label' => $invitation->intended_role->label(),
                     'created_at' => $invitation->created_at->toISOString(),
                 ]),
             'permissions' => $user->toTenantPermissions($tenant),

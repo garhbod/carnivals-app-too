@@ -26,7 +26,7 @@ class TenantInvitationController extends Controller
 
         $invitation = $tenant->invitations()->create([
             'email' => $request->validated('email'),
-            'role' => TenantRole::from($request->validated('role')),
+            'intended_role' => TenantRole::from($request->validated('role')),
             'invited_by' => $request->user()->id,
             'expires_at' => now()->addDays(3),
         ]);
@@ -67,11 +67,10 @@ class TenantInvitationController extends Controller
 
             $tenant->memberships()->firstOrCreate(
                 ['user_id' => $user->id],
-                ['role' => $invitation->role],
             );
 
             setPermissionsTeamId($tenant->id);
-            $user->syncRoles($invitation->role->value);
+            $user->syncRoles($invitation->intended_role->value);
 
             $invitation->update(['accepted_at' => now()]);
 

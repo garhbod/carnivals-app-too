@@ -1,5 +1,5 @@
 import type { Auth } from '@/types/auth';
-import type { Tenant } from '@/types/tenants';
+import type { Tenant, TenantPermissions, TenantRole } from '@/types/tenants';
 
 // Extend ImportMeta interface for Vite...
 declare module 'vite/client' {
@@ -30,6 +30,8 @@ declare module '@inertiajs/core' {
                 possessive: string;
                 members: string;
             };
+            currentTenantRole: TenantRole | null;
+            currentTenantPermissions: TenantPermissions | null;
             [key: string]: unknown;
         };
     }

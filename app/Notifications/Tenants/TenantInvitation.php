@@ -58,7 +58,7 @@ class TenantInvitation extends Notification implements ShouldQueue
             'invitation_id' => $this->invitation->id,
             'tenant_id' => $this->invitation->tenant_id,
             'tenant_name' => $this->invitation->tenant->name,
-            'role' => $this->invitation->role->value,
+            'role' => $this->invitation->intended_role->value,
         ];
     }
 }

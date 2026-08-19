@@ -47,6 +47,8 @@ class HandleInertiaRequests extends Middleware
             'currentTenant' => fn () => $user?->currentTenant ? $user->toUserTenant($user->currentTenant) : null,
             'tenants' => fn () => $user?->toUserTenants(includeCurrent: true) ?? [],
             'tenantLabels' => fn () => config('tenancy.ui'),
+            'currentTenantRole' => fn () => $user?->currentTenant ? $user->tenantRole($user->currentTenant)?->value : null,
+            'currentTenantPermissions' => fn () => $user?->currentTenant ? $user->toTenantPermissions($user->currentTenant) : null,
         ];
     }
 }

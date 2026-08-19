@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Concerns\GeneratesUniqueTenantSlugs;
 use App\Enums\TenantRole;
 use Database\Factories\TenantFactory;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -66,7 +67,15 @@ class Tenant extends StanclTenant
     public function owner(): ?Model
     {
         return $this->members()
-            ->wherePivot('role', TenantRole::Owner->value)
+            ->whereExists(function ($query) {
+                $query->select(DB::raw(1))
+                    ->from('model_has_roles')
+                    ->join('roles', 'model_has_roles.role_id', '=', 'roles.id')
+                    ->whereColumn('model_has_roles.model_id', 'users.id')
+                    ->where('model_has_roles.model_type', User::class)
+                    ->where('model_has_roles.tenant_id', $this->id)
+                    ->where('roles.name', TenantRole::Owner->value);
+            })
             ->first();
     }
 
@@ -75,13 +84,12 @@ class Tenant extends StanclTenant
     {
         return $this->belongsToMany(User::class, 'tenant_members', 'tenant_id', 'user_id')
             ->using(Membership::class)
-            ->withPivot(['role'])
             ->withTimestamps();
     }
 
     public function addMember(User $user, TenantRole $role): void
     {
-        $this->members()->attach($user, ['role' => $role->value]);
+        $this->members()->attach($user);
 
         setPermissionsTeamId($this->id);
         $user->unsetRelation('roles');

@@ -14,6 +14,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\URL;
 use Spatie\Permission\PermissionRegistrar;
 
@@ -23,7 +24,6 @@ trait HasTenants
     public function tenants(): BelongsToMany
     {
         return $this->belongsToMany(Tenant::class, 'tenant_members', 'user_id', 'tenant_id')
-            ->withPivot(['role'])
             ->withTimestamps();
     }
 
@@ -37,7 +37,15 @@ trait HasTenants
             'id',
             'id',
             'tenant_id',
-        )->where('tenant_members.role', TenantRole::Owner->value);
+        )->whereExists(function ($query) {
+            $query->select(DB::raw(1))
+                ->from('model_has_roles')
+                ->join('roles', 'model_has_roles.role_id', '=', 'roles.id')
+                ->whereColumn('model_has_roles.model_id', 'tenant_members.user_id')
+                ->where('model_has_roles.model_type', User::class)
+                ->whereColumn('model_has_roles.tenant_id', 'tenant_members.tenant_id')
+                ->where('roles.name', TenantRole::Owner->value);
+        });
     }
 
     /** @return HasMany<Membership, $this> */

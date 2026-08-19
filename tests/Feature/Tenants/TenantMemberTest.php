@@ -20,7 +20,7 @@ test('tenant member roles can be updated by owners', function () {
 
     $response->assertRedirect(route('tenants.edit', $tenant));
 
-    expect($tenant->members()->where('user_id', $member->id)->first()->pivot->role->value)->toEqual(TenantRole::Admin->value);
+    expect($member->fresh()->tenantRole($tenant))->toEqual(TenantRole::Admin);
 });
 
 test('tenant member roles cannot be updated by non owners', function () {
@@ -107,7 +107,7 @@ test('tenant member role cannot be set to owner', function () {
 
     $response->assertSessionHasErrors('role');
 
-    expect($tenant->members()->where('user_id', $member->id)->first()->pivot->role->value)->toEqual(TenantRole::Member->value);
+    expect($member->fresh()->tenantRole($tenant))->toEqual(TenantRole::Member);
 });
 
 test('removed member current tenant is set to personal tenant', function () {

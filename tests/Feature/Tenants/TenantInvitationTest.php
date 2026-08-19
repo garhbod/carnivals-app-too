@@ -26,7 +26,7 @@ test('tenant invitations can be created', function () {
     $this->assertDatabaseHas('tenant_invitations', [
         'tenant_id' => $tenant->id,
         'email' => 'invited@example.com',
-        'role' => TenantRole::Member->value,
+        'intended_role' => TenantRole::Member->value,
     ]);
 });
 
@@ -143,7 +143,7 @@ test('tenant invitations can be accepted', function () {
     $invitation = TenantInvitation::factory()->create([
         'tenant_id' => $tenant->id,
         'email' => 'invited@example.com',
-        'role' => TenantRole::Member,
+        'intended_role' => TenantRole::Member,
         'invited_by' => $owner->id,
     ]);
 

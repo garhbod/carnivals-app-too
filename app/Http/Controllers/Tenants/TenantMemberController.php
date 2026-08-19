@@ -24,8 +24,7 @@ class TenantMemberController extends Controller
 
         $tenant->memberships()
             ->where('user_id', $user->id)
-            ->firstOrFail()
-            ->update(['role' => $newRole]);
+            ->firstOrFail();
 
         setPermissionsTeamId($tenant->id);
         $user->syncRoles($newRole->value);

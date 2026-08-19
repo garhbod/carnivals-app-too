@@ -18,7 +18,7 @@ class TenantInvitationFactory extends Factory
         return [
             'tenant_id' => Tenant::factory(),
             'email' => fake()->unique()->safeEmail(),
-            'role' => TenantRole::Member,
+            'intended_role' => TenantRole::Member,
             'invited_by' => User::factory(),
             'expires_at' => null,
             'accepted_at' => null,

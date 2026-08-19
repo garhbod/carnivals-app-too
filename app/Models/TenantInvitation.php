@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Str;
 
-#[Fillable(['tenant_id', 'email', 'role', 'invited_by', 'expires_at', 'accepted_at'])]
+#[Fillable(['tenant_id', 'email', 'intended_role', 'invited_by', 'expires_at', 'accepted_at'])]
 class TenantInvitation extends Model
 {
     /** @use HasFactory<TenantInvitationFactory> */
@@ -57,7 +57,7 @@ class TenantInvitation extends Model
     protected function casts(): array
     {
         return [
-            'role' => TenantRole::class,
+            'intended_role' => TenantRole::class,
             'expires_at' => 'datetime',
             'accepted_at' => 'datetime',
         ];
