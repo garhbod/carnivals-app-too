@@ -3,7 +3,7 @@ id: doc-00001
 title: 'PRD-01: Multi-Tenancy Foundation'
 type: other
 created_date: '2026-06-09 13:36'
-updated_date: '2026-08-15'
+updated_date: '2026-08-19 04:31'
 ---
 # PRD: Multi-Tenancy Foundation — Tenants + stancl/tenancy (single-database mode)
 
@@ -171,12 +171,11 @@ Not yet created. When implemented, the package will create:
 As business models are created, every one MUST include:
 
 ```php
-$table->id();
+$table->ulid('id')->primary();
 $table->foreignId('tenant_id')->constrained()->cascadeOnDelete();
-// Index created by constrained()
 ```
 
-This column is the foreign key that the `BelongsToTenant` global scope filters on.
+Business-domain models extend `App\Models\TenantScopedModel`, which combines `BelongsToTenant` with Laravel's `HasUlids`. Primary keys are ULIDs so clients can generate IDs for offline-first creation and one-phase sync. Infrastructure models (User, Tenant, Membership, TenantInvitation, Role, Permission) retain BIGINT because they are always server-created. This column is the foreign key that the `BelongsToTenant` global scope filters on.
 
 ### New Migration: Drop `role` from `tenant_members` — Phase 2 (Task #10)
 
@@ -259,13 +258,13 @@ Full rename: `Team` → `Tenant`, `team_members` → `tenant_members`, `team_inv
 
 ---
 
-### Phase 2: BelongsToTenant Global Scope — DEFERRED
+### Phase 2: BelongsToTenant Global Scope — READY FOR BUSINESS MODELS
 
 **Goal:** Every tenant-scoped model automatically adds `WHERE tenant_id = ?` to all queries.
 
 stancl's `BelongsToTenant` trait (`Stancl\Tenancy\Database\Concerns\BelongsToTenant`) is available and configured (`$tenantIdColumn = 'tenant_id'`). Apply `use BelongsToTenant` to business models when they arrive. Escape hatch: `withoutTenancy()` builder macro.
 
-**Blocked on:** Business models being created. No models to scope yet.
+**Convention established:** Future business-domain models extend `App\Models\TenantScopedModel` and use ULID primary keys with BIGINT foreign keys to infrastructure tables. No business models exist yet.
 
 ---
 
@@ -402,14 +401,11 @@ WITH CHECK (tenant_id = current_setting('app.current_tenant_id')::bigint)
 
 **Status:** N/A (file deleted; RLS deferred).
 
-### 8.4 — $table->id() vs ULID for All Tables
+### 8.4 — ID Strategy for Business-Domain Models ✅ RESOLVED
 
-**Finding:** The entire database uses `$table->id()` (BIGINT) for primary keys and `$table->foreignId()` for foreign keys. There is no ULID usage anywhere. This is consistent and simplifies future RLS (integer comparison is cheaper than UUID). Future tenant-scoped models should continue this convention:
+**Resolved (2026-08-19):** Existing infrastructure tables retain BIGINT auto-incrementing primary keys. Future business-domain tables use ULID primary keys and extend `App\Models\TenantScopedModel`, combining stancl's tenant scope with Laravel's `HasUlids`. Client-provided ULIDs pass through unchanged, enabling offline creation and one-phase sync. Foreign keys to infrastructure tables remain BIGINT; foreign keys between business-domain tables use ULIDs.
 
-```php
-$table->id();
-$table->foreignId('tenant_id')->constrained()->cascadeOnDelete();
-```
+The `TenantScopedModelTest` verifies ULID generation, client-provided IDs, tenant auto-fill, tenant isolation, and the `withoutTenancy()` escape hatch.
 
 ---
 
@@ -429,11 +425,9 @@ The following findings were identified during follow-up review of the uncommitte
 
 **Original Finding:** The RLS migration still casts `current_setting('app.current_team_id')` to `uuid`, even though `teams.id` and all current `team_id` references are BIGINT.
 
-### 9.3 — ID Strategy Should Stay BIGINT For Now
+### 9.3 — ID Strategy Decision ✅ RESOLVED
 
-The current schema, migrations, foreign keys, route model binding, factories, and tenancy configuration already use `$table->id()` and `foreignId()`. The pragmatic decision is to keep internal BIGINT primary keys.
-
-Revisit ULID/UUID or explicit public/client-generated identifiers only if offline/client-side record creation, distributed writes, database merging, or public opaque IDs become real requirements. Any revisit must account for stancl's `id_generator` config, route model binding, existing foreign keys, factories, tests, and API payloads.
+**Resolved (2026-08-19):** BIGINT remains the correct strategy for existing infrastructure models, which are always server-created. ULID is the standard for future business-domain models because offline-first creation requires client-generated IDs, stable parent-child references before sync, and idempotent retries. The decision accounts for route binding, existing foreign keys, factories, tests, and future API payloads.
 
 ### 9.4 — Success Criteria Overstate Phase 1 Deliverability ✅ RESOLVED
 
