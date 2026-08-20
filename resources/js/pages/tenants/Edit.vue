@@ -51,7 +51,6 @@ import { update } from '@/routes/tenants';
 import { update as updateMember } from '@/routes/tenants/members';
 import type {
     RoleOption,
-    Tenant,
     TenantInvitation,
     TenantMember,
     TenantPermissions,

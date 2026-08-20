@@ -8,6 +8,7 @@ use App\Enums\TenantPermission;
 use App\Enums\TenantRole;
 use App\Models\Membership;
 use App\Models\Tenant;
+use App\Models\User;
 use Closure;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -107,20 +108,78 @@ trait HasTenants
         });
     }
 
-    /** @return Collection<int, UserTenant> */
-    public function toUserTenants(bool $includeCurrent = false): Collection
+    /**
+     * Batch-load tenant roles for the current user across multiple tenants.
+     * Returns [tenant_id => TenantRole] in a single query.
+     *
+     * @param  Collection<int, Tenant>  $tenants
+     * @return array<int, TenantRole>
+     */
+    public function bulkTenantRolesForUser(Collection $tenants): array
     {
-        return $this->tenants()
-            ->get()
-            ->map(fn (Tenant $tenant) => ! $includeCurrent && $this->isCurrentTenant($tenant) ? null : $this->toUserTenant($tenant))
-            ->filter()
-            ->values();
+        $tenantIds = $tenants->pluck('id');
+
+        if ($tenantIds->isEmpty()) {
+            return [];
+        }
+
+        $roleRows = DB::table('model_has_roles')
+            ->join('roles', 'roles.id', '=', 'model_has_roles.role_id')
+            ->where('model_has_roles.model_id', $this->id)
+            ->where('model_has_roles.model_type', User::class)
+            ->whereIn('model_has_roles.tenant_id', $tenantIds)
+            ->whereNotNull('model_has_roles.tenant_id')
+            ->select('model_has_roles.tenant_id', 'roles.name as role_name')
+            ->get();
+
+        $roleMap = [];
+        foreach ($roleRows as $row) {
+            $role = TenantRole::tryFrom($row->role_name);
+            if ($role !== null) {
+                $roleMap[$row->tenant_id] = $role;
+            }
+        }
+
+        return $roleMap;
     }
 
-    public function toUserTenant(Tenant $tenant): UserTenant
+    /**
+     * Batch-load tenant roles for a set of members on a single tenant.
+     * Returns [user_id => TenantRole] in a single query.
+     *
+     * @param  Collection<int, User>  $members
+     * @return array<int, TenantRole>
+     */
+    public function bulkTenantRoles(Tenant $tenant, Collection $members): array
     {
-        $role = $this->tenantRole($tenant);
+        $memberIds = $members->pluck('id');
 
+        if ($memberIds->isEmpty()) {
+            return [];
+        }
+
+        $roleRows = DB::table('model_has_roles')
+            ->join('roles', 'roles.id', '=', 'model_has_roles.role_id')
+            ->where('model_has_roles.tenant_id', $tenant->id)
+            ->where('model_has_roles.model_type', User::class)
+            ->whereIn('model_has_roles.model_id', $memberIds)
+            ->select('model_has_roles.model_id as user_id', 'roles.name as role_name')
+            ->get();
+
+        $roleMap = [];
+        foreach ($roleRows as $row) {
+            $role = TenantRole::tryFrom($row->role_name);
+            if ($role !== null) {
+                $roleMap[$row->user_id] = $role;
+            }
+        }
+
+        return $roleMap;
+    }
+
+    /** Get the user's tenant as a UserTenant using a pre-loaded role. */
+    public function toUserTenantFromRole(Tenant $tenant, ?TenantRole $role): UserTenant
+    {
         return new UserTenant(
             id: $tenant->id,
             name: $tenant->name,
@@ -130,6 +189,25 @@ trait HasTenants
             roleLabel: $role?->label(),
             isCurrent: $this->isCurrentTenant($tenant),
         );
+    }
+
+    /** @return Collection<int, UserTenant> */
+    public function toUserTenants(bool $includeCurrent = false): Collection
+    {
+        $tenants = collect($this->tenants()->get()->all());
+        $roleMap = $this->bulkTenantRolesForUser($tenants);
+
+        return $tenants
+            ->map(fn (Tenant $tenant) => ! $includeCurrent && $this->isCurrentTenant($tenant) ? null : $this->toUserTenantFromRole($tenant, $roleMap[$tenant->id] ?? null))
+            ->filter()
+            ->values();
+    }
+
+    public function toUserTenant(Tenant $tenant): UserTenant
+    {
+        $role = $this->tenantRole($tenant);
+
+        return $this->toUserTenantFromRole($tenant, $role);
     }
 
     public function toTenantPermissions(Tenant $tenant): TenantPermissions

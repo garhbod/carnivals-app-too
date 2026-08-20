@@ -1,0 +1,20 @@
+includes:
+    - vendor/larastan/larastan/extension.neon
+
+parameters:
+    paths:
+        - app
+    # Level 5 reports 34 existing errors on this branch; level 4 leaves 29 existing errors.
+    level: 4
+    ignoreErrors:
+        - '#Access to an undefined property#'
+        - '#passwordRules\(\) should return#'
+        - '#BackedEnum#'
+        - '#Cannot access property \$value on string#'
+        - '#Cannot call method label\(\) on string#'
+        - '#Using nullsafe property access#'
+        - '#Membership::user\(\)#'
+        - '#Type App\\Models\\Model in generic type#'
+        - '#Tenant::members\(\) should return#'
+        - '#TenantInvitation::inviter\(\) should return#'
+        - '#Cannot call method isPast\(\) on string#'

@@ -29,7 +29,6 @@ import {
 } from '@/components/ui/tooltip';
 import { useTenantLabels } from '@/composables/useTenantLabels';
 import { edit } from '@/routes/tenants';
-import type { Tenant } from '@/types';
 
 type Props = {
     tenants: Tenant[];

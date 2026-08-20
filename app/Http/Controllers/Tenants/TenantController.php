@@ -48,6 +48,8 @@ class TenantController extends Controller
     public function edit(Request $request, Tenant $tenant): Response
     {
         $user = $request->user();
+        $members = collect($tenant->members()->get()->all());
+        $roleMap = $user->bulkTenantRoles($tenant, $members);
 
         return Inertia::render('tenants/Edit', [
             'tenant' => [
@@ -56,13 +58,13 @@ class TenantController extends Controller
                 'slug' => $tenant->slug,
                 'isPersonal' => $tenant->is_personal,
             ],
-            'members' => $tenant->members()->get()->map(fn ($member) => [
+            'members' => $members->map(fn (User $member) => [
                 'id' => $member->id,
                 'name' => $member->name,
                 'email' => $member->email,
                 'avatar' => $member->avatar ?? null,
-                'role' => $member->tenantRole($tenant)?->value,
-                'role_label' => $member->tenantRole($tenant)?->label(),
+                'role' => ($role = $roleMap[$member->id] ?? null)?->value,
+                'role_label' => $role?->label(),
             ]),
             'invitations' => $tenant->invitations()
                 ->whereNull('accepted_at')

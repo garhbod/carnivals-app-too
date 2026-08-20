@@ -1,0 +1,77 @@
+name: analyse
+
+on:
+  push:
+    branches:
+      - develop
+      - main
+      - master
+      - workos
+  pull_request:
+    branches:
+      - develop
+      - main
+      - master
+      - workos
+
+permissions:
+  contents: read
+  pull-requests: write
+  checks: write
+
+jobs:
+  php-review:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: dom, curl, libxml, mbstring, zip, pcntl, pdo, sqlite, pdo_sqlite
+          coverage: none
+
+      - name: Install Dependencies
+        run: composer install --prefer-dist --no-interaction --no-progress
+
+      - name: Setup reviewdog
+        uses: reviewdog/action-setup@v1.5.0
+
+      - name: PHPStan
+        env:
+          REVIEWDOG_GITHUB_API_TOKEN: ${{ secrets.GITHUB_API_TOKEN }}
+        run: php vendor/bin/phpstan analyse --no-progress --error-format=checkstyle --memory-limit=1G | reviewdog -f=checkstyle -reporter=github-pr-check -fail-level=error -level=warning
+
+      - name: Composer Audit
+        run: composer audit --locked
+
+  js-review:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+
+      - name: Install Node Dependencies
+        run: npm ci
+
+      - name: Setup reviewdog
+        uses: reviewdog/action-setup@v1.5.0
+
+      - name: TypeScript
+        env:
+          REVIEWDOG_GITHUB_API_TOKEN: ${{ secrets.GITHUB_API_TOKEN }}
+        run: npx vue-tsc --noEmit --pretty false 2>&1 | reviewdog -f='typescript' -reporter=github-pr-check -fail-level=error -level=warning
+
+      - name: NPM Audit
+        run: npm audit --audit-level=moderate
