@@ -2,7 +2,9 @@
 
 namespace App\Data;
 
-readonly class UserTenant
+use Spatie\LaravelData\Data;
+
+class UserTenant extends Data
 {
     public function __construct(
         public int $id,

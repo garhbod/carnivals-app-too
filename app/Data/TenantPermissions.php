@@ -2,7 +2,9 @@
 
 namespace App\Data;
 
-readonly class TenantPermissions
+use Spatie\LaravelData\Data;
+
+class TenantPermissions extends Data
 {
     public function __construct(
         public bool $canUpdateTenant,

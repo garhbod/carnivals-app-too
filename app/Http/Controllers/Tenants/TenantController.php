@@ -3,11 +3,15 @@
 namespace App\Http\Controllers\Tenants;
 
 use App\Actions\Tenants\CreateTenant;
+use App\Data\TenantData;
+use App\Data\TenantInvitationData;
+use App\Data\TenantMemberData;
 use App\Enums\TenantRole;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Tenants\DeleteTenantRequest;
 use App\Http\Requests\Tenants\SaveTenantRequest;
 use App\Models\Tenant;
+use App\Models\TenantInvitation;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -52,30 +56,30 @@ class TenantController extends Controller
         $roleMap = $user->bulkTenantRoles($tenant, $members);
 
         return Inertia::render('tenants/Edit', [
-            'tenant' => [
-                'id' => $tenant->id,
-                'name' => $tenant->name,
-                'slug' => $tenant->slug,
-                'isPersonal' => $tenant->is_personal,
-            ],
-            'members' => $members->map(fn (User $member) => [
-                'id' => $member->id,
-                'name' => $member->name,
-                'email' => $member->email,
-                'avatar' => $member->avatar ?? null,
-                'role' => ($role = $roleMap[$member->id] ?? null)?->value,
-                'role_label' => $role?->label(),
-            ]),
+            'tenant' => new TenantData(
+                id: $tenant->id,
+                name: $tenant->name,
+                slug: $tenant->slug,
+                isPersonal: $tenant->is_personal,
+            ),
+            'members' => $members->map(fn (User $member) => new TenantMemberData(
+                id: $member->id,
+                name: $member->name,
+                email: $member->email,
+                avatar: $member->avatar ?? null,
+                role: $roleMap[$member->id] ?? null,
+                roleLabel: ($roleMap[$member->id] ?? null)?->label(),
+            ))->values(),
             'invitations' => $tenant->invitations()
                 ->whereNull('accepted_at')
                 ->get()
-                ->map(fn ($invitation) => [
-                    'code' => $invitation->code,
-                    'email' => $invitation->email,
-                    'role' => $invitation->intended_role->value,
-                    'role_label' => $invitation->intended_role->label(),
-                    'created_at' => $invitation->created_at->toISOString(),
-                ]),
+                ->map(fn (TenantInvitation $invitation) => new TenantInvitationData(
+                    code: $invitation->code,
+                    email: $invitation->email,
+                    role: $invitation->intended_role,
+                    roleLabel: $invitation->intended_role->label(),
+                    createdAt: $invitation->created_at,
+                ))->values(),
             'permissions' => $user->toTenantPermissions($tenant),
             'availableRoles' => TenantRole::assignable(),
         ]);

@@ -16,15 +16,15 @@ export type TenantMember = {
     email: string;
     avatar?: string | null;
     role: TenantRole;
-    role_label: string;
+    roleLabel: string;
 };
 
 export type TenantInvitation = {
     code: string;
     email: string;
     role: TenantRole;
-    role_label: string;
-    created_at: string;
+    roleLabel: string;
+    createdAt: string;
 };
 
 export type TenantPermissions = {
