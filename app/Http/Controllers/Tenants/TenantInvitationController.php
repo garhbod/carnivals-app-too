@@ -2,17 +2,16 @@
 
 namespace App\Http\Controllers\Tenants;
 
+use App\Actions\Tenants\AcceptTenantInvitation;
+use App\Actions\Tenants\CreateTenantInvitation;
 use App\Enums\TenantRole;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Tenants\AcceptTenantInvitationRequest;
 use App\Http\Requests\Tenants\CreateTenantInvitationRequest;
 use App\Models\Tenant;
 use App\Models\TenantInvitation;
-use App\Notifications\Tenants\TenantInvitation as TenantInvitationNotification;
 use Illuminate\Http\RedirectResponse;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
-use Illuminate\Support\Facades\Notification;
 use Inertia\Inertia;
 
 class TenantInvitationController extends Controller
@@ -20,19 +19,19 @@ class TenantInvitationController extends Controller
     /**
      * Store a newly created invitation.
      */
-    public function store(CreateTenantInvitationRequest $request, Tenant $tenant): RedirectResponse
-    {
+    public function store(
+        CreateTenantInvitationRequest $request,
+        Tenant $tenant,
+        CreateTenantInvitation $createInvitation,
+    ): RedirectResponse {
         Gate::authorize('inviteMember', $tenant);
 
-        $invitation = $tenant->invitations()->create([
-            'email' => $request->validated('email'),
-            'intended_role' => TenantRole::from($request->validated('role')),
-            'invited_by' => $request->user()->id,
-            'expires_at' => now()->addDays(3),
-        ]);
-
-        Notification::route('mail', $invitation->email)
-            ->notify(new TenantInvitationNotification($invitation));
+        $createInvitation->execute(
+            $tenant,
+            $request->validated('email'),
+            TenantRole::from($request->validated('role')),
+            $request->user()->id,
+        );
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Invitation sent.')]);
 
@@ -58,24 +57,12 @@ class TenantInvitationController extends Controller
     /**
      * Accept the invitation.
      */
-    public function accept(AcceptTenantInvitationRequest $request, TenantInvitation $invitation): RedirectResponse
-    {
-        $user = $request->user();
-
-        DB::transaction(function () use ($user, $invitation) {
-            $tenant = $invitation->tenant;
-
-            $tenant->memberships()->firstOrCreate(
-                ['user_id' => $user->id],
-            );
-
-            setPermissionsTeamId($tenant->id);
-            $user->syncRoles($invitation->intended_role->value);
-
-            $invitation->update(['accepted_at' => now()]);
-
-            $user->switchTenant($tenant);
-        });
+    public function accept(
+        AcceptTenantInvitationRequest $request,
+        TenantInvitation $invitation,
+        AcceptTenantInvitation $acceptInvitation,
+    ): RedirectResponse {
+        $acceptInvitation->execute($request->user(), $invitation);
 
         return to_route('dashboard');
     }

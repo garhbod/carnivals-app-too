@@ -6,17 +6,18 @@ use App\Concerns\PasswordValidationRules;
 use App\Models\User;
 use Illuminate\Support\Facades\Validator;
 use Laravel\Fortify\Contracts\ResetsUserPasswords;
+use Spatie\QueueableAction\QueueableAction;
 
 class ResetUserPassword implements ResetsUserPasswords
 {
-    use PasswordValidationRules;
+    use PasswordValidationRules, QueueableAction;
 
     /**
      * Validate and reset the user's forgotten password.
      *
      * @param  array<string, string>  $input
      */
-    public function reset(User $user, array $input): void
+    public function execute(User $user, array $input): void
     {
         Validator::make($input, [
             'password' => $this->passwordRules(),
@@ -25,5 +26,10 @@ class ResetUserPassword implements ResetsUserPasswords
         $user->forceFill([
             'password' => $input['password'],
         ])->save();
+    }
+
+    public function reset(User $user, array $input): void
+    {
+        $this->execute($user, $input);
     }
 }

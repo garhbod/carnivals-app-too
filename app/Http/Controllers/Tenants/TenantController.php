@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Tenants;
 
 use App\Actions\Tenants\CreateTenant;
+use App\Actions\Tenants\DeleteTenant;
 use App\Data\TenantData;
 use App\Data\TenantInvitationData;
 use App\Data\TenantMemberData;
@@ -39,7 +40,7 @@ class TenantController extends Controller
      */
     public function store(SaveTenantRequest $request, CreateTenant $createTenant): RedirectResponse
     {
-        $tenant = $createTenant->handle($request->user(), $request->validated('name'));
+        $tenant = $createTenant->execute($request->user(), $request->validated('name'));
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Tenant created.')]);
 
@@ -120,25 +121,17 @@ class TenantController extends Controller
     /**
      * Delete the specified tenant.
      */
-    public function destroy(DeleteTenantRequest $request, Tenant $tenant): RedirectResponse
-    {
+    public function destroy(
+        DeleteTenantRequest $request,
+        Tenant $tenant,
+        DeleteTenant $deleteTenant,
+    ): RedirectResponse {
         $user = $request->user();
         $fallbackTenant = $user->isCurrentTenant($tenant)
             ? $user->fallbackTenant($tenant)
             : null;
 
-        DB::transaction(function () use ($user, $tenant) {
-            User::where('current_tenant_id', $tenant->id)
-                ->where('id', '!=', $user->id)
-                ->each(fn (User $affectedUser) => $affectedUser->switchTenant($affectedUser->personalTenant()));
-
-            $tenant->invitations()->delete();
-            $tenant->memberships()->delete();
-            DB::table('model_has_roles')
-                ->where('tenant_id', $tenant->id)
-                ->delete();
-            $tenant->delete();
-        });
+        $deleteTenant->execute($user, $tenant);
 
         if ($fallbackTenant) {
             $user->switchTenant($fallbackTenant);

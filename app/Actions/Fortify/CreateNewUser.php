@@ -9,10 +9,11 @@ use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Laravel\Fortify\Contracts\CreatesNewUsers;
+use Spatie\QueueableAction\QueueableAction;
 
 class CreateNewUser implements CreatesNewUsers
 {
-    use PasswordValidationRules, ProfileValidationRules;
+    use PasswordValidationRules, ProfileValidationRules, QueueableAction;
 
     public function __construct(private CreateTenant $createTenant)
     {
@@ -24,7 +25,7 @@ class CreateNewUser implements CreatesNewUsers
      *
      * @param  array<string, string>  $input
      */
-    public function create(array $input): User
+    public function execute(array $input): User
     {
         Validator::make($input, [
             ...$this->profileRules(),
@@ -38,9 +39,14 @@ class CreateNewUser implements CreatesNewUsers
                 'password' => $input['password'],
             ]);
 
-            $this->createTenant->handle($user, $user->name."'s Tenant", isPersonal: true);
+            $this->createTenant->execute($user, $user->name."'s Tenant", isPersonal: true);
 
             return $user;
         });
+    }
+
+    public function create(array $input): User
+    {
+        return $this->execute($input);
     }
 }

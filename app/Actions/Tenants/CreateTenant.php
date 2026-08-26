@@ -6,10 +6,13 @@ use App\Enums\TenantRole;
 use App\Models\Tenant;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
+use Spatie\QueueableAction\QueueableAction;
 
 class CreateTenant
 {
-    public function handle(User $user, string $name, bool $isPersonal = false): Tenant
+    use QueueableAction;
+
+    public function execute(User $user, string $name, bool $isPersonal = false): Tenant
     {
         return DB::transaction(function () use ($user, $name, $isPersonal) {
             $tenant = Tenant::create([
