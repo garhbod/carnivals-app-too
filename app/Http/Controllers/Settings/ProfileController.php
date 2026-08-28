@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Settings;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Settings\AvatarUpdateRequest;
 use App\Http\Requests\Settings\ProfileDeleteRequest;
 use App\Http\Requests\Settings\ProfileUpdateRequest;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
@@ -39,6 +40,30 @@ class ProfileController extends Controller
         $request->user()->save();
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Profile updated.')]);
+
+        return to_route('profile.edit');
+    }
+
+    /**
+     * Upload or replace the user's avatar.
+     */
+    public function updateAvatar(AvatarUpdateRequest $request): RedirectResponse
+    {
+        $request->user()->addMediaFromRequest('avatar')->toMediaCollection('avatar');
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Avatar updated.')]);
+
+        return to_route('profile.edit');
+    }
+
+    /**
+     * Remove the user's avatar.
+     */
+    public function destroyAvatar(Request $request): RedirectResponse
+    {
+        $request->user()->clearMediaCollection('avatar');
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Avatar removed.')]);
 
         return to_route('profile.edit');
     }

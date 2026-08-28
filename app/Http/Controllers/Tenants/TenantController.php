@@ -53,7 +53,7 @@ class TenantController extends Controller
     public function edit(Request $request, Tenant $tenant): Response
     {
         $user = $request->user();
-        $members = collect($tenant->members()->get()->all());
+        $members = collect($tenant->members()->with('media')->get()->all());
         $roleMap = $user->bulkTenantRoles($tenant, $members);
 
         return Inertia::render('tenants/Edit', [
