@@ -4,6 +4,7 @@ namespace App\Actions\Tenants;
 
 use App\Models\Tenant;
 use App\Models\User;
+use Illuminate\Support\Facades\DB;
 use Spatie\QueueableAction\QueueableAction;
 
 class RemoveTenantMember
@@ -14,13 +15,32 @@ class RemoveTenantMember
     {
         $tenant->memberships()
             ->where('user_id', $user->id)
-            ->delete();
+            ->firstOrFail();
 
-        setPermissionsTeamId($tenant->id);
-        $user->roles()->get()->each(fn ($role) => $user->removeRole($role));
+        DB::transaction(function () use ($tenant, $user) {
+            setPermissionsTeamId($tenant->id);
+            $removedRoles = $user->roles()->pluck('name')->toArray();
 
-        if ($user->isCurrentTenant($tenant)) {
-            $user->switchTenant($user->personalTenant());
-        }
+            activity('membership')
+                ->performedOn($tenant)
+                ->withProperties([
+                    'target_user_id' => $user->id,
+                    'roles' => $removedRoles,
+                ])
+                ->event('member_removed')
+                ->log('Removed member from tenant');
+
+            $tenant->memberships()
+                ->where('user_id', $user->id)
+                ->delete();
+
+            foreach ($removedRoles as $role) {
+                $user->removeRole($role);
+            }
+
+            if ($user->isCurrentTenant($tenant)) {
+                $user->switchTenant($user->personalTenant());
+            }
+        });
     }
 }

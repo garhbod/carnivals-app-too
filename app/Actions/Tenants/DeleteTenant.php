@@ -18,6 +18,19 @@ class DeleteTenant
                 ->where('id', '!=', $user->id)
                 ->each(fn (User $affectedUser) => $affectedUser->switchTenant($affectedUser->personalTenant()));
 
+            $memberCount = $tenant->memberships()->count();
+            $invitationCount = $tenant->invitations()->count();
+
+            activity('tenants')
+                ->performedOn($tenant)
+                ->causedBy($user)
+                ->withProperties([
+                    'member_count' => $memberCount,
+                    'invitation_count' => $invitationCount,
+                ])
+                ->event('tenant_deleted')
+                ->log('Deleted tenant and removed all members');
+
             $tenant->invitations()->delete();
             $tenant->memberships()->delete();
             DB::table('model_has_roles')

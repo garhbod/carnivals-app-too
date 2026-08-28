@@ -4,8 +4,8 @@ namespace App\Providers;
 
 use App\Models\Permission;
 use App\Models\Role;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
-use Illuminate\Support\Facades\Log;
 use Illuminate\Support\ServiceProvider;
 use RuntimeException;
 
@@ -17,19 +17,23 @@ class PermissionProtectionServiceProvider extends ServiceProvider
         // fire before the model's hard guard throws.
         Event::listen('eloquent.deleting: '.Role::class, function (Role $role): void {
             if ($role->is_system) {
-                Log::warning('Blocked deletion attempt for system role.', [
-                    'role' => $role->name,
-                    'user_id' => auth()->id(),
-                ]);
+                DB::afterCommit(function () use ($role) {
+                    activity('permissions')
+                        ->performedOn($role)
+                        ->event('deletion_blocked')
+                        ->log("Blocked deletion attempt for system role '{$role->name}'");
+                });
             }
         });
 
         Event::listen('eloquent.deleting: '.Permission::class, function (Permission $permission): void {
             if ($permission->is_system) {
-                Log::warning('Blocked deletion attempt for system permission.', [
-                    'permission' => $permission->name,
-                    'user_id' => auth()->id(),
-                ]);
+                DB::afterCommit(function () use ($permission) {
+                    activity('permissions')
+                        ->performedOn($permission)
+                        ->event('deletion_blocked')
+                        ->log("Blocked deletion attempt for system permission '{$permission->name}'");
+                });
             }
         });
     }
