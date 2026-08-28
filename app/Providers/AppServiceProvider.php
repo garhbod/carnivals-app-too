@@ -8,6 +8,9 @@ use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
+use Spatie\Health\Checks\Checks\DatabaseCheck;
+use Spatie\Health\Checks\Checks\UsedDiskSpaceCheck;
+use Spatie\Health\Facades\Health;
 use Stancl\Tenancy\Database\Concerns\BelongsToTenant;
 use Stancl\Tenancy\Resolvers\PathTenantResolver;
 
@@ -31,6 +34,8 @@ class AppServiceProvider extends ServiceProvider
         BelongsToTenant::$tenantIdColumn = 'tenant_id';
 
         PathTenantResolver::$tenantParameterName = 'current_tenant';
+
+        $this->registerHealthChecks();
     }
 
     /**
@@ -53,5 +58,18 @@ class AppServiceProvider extends ServiceProvider
                 ->uncompromised()
             : null,
         );
+    }
+
+    /**
+     * Register the application health checks monitored by spatie/laravel-health.
+     */
+    protected function registerHealthChecks(): void
+    {
+        Health::checks([
+            DatabaseCheck::new(),
+            UsedDiskSpaceCheck::new()
+                ->warnWhenUsedSpaceIsAbovePercentage(70)
+                ->failWhenUsedSpaceIsAbovePercentage(90),
+        ]);
     }
 }
