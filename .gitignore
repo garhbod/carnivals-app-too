@@ -29,3 +29,4 @@ yarn-error.log
 /.zed
 /tsconfig.tsbuildinfo
 /.kilo/plans
+storage/media-library/

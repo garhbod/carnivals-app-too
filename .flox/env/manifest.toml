@@ -4,7 +4,7 @@ schema-version = "1.10.0"
 ## Install Packages --------------------------------------------------
 ##  $ flox install gum  <- puts a package in [install] section below
 ##  $ flox search gum   <- search for a package
-##  $ flox show gum     <- show all versions of a package
+##  $ flox show gum     <- show all versions available
 ## -------------------------------------------------------------------
 [install]
 nodejs.pkg-path = "nodejs"
@@ -38,6 +38,7 @@ caddy.pkg-path = "caddy"
 posix.pkg-path = "php84Extensions.posix"
 pcntl.pkg-path = "php84Extensions.pcntl"
 phpactor.pkg-path = "phpactor"
+gd.pkg-path = "php84Extensions.gd"
 
 
 ## Environment Variables ---------------------------------------------
@@ -176,7 +177,7 @@ FPMEOF
 
 ## Services ---------------------------------------------------------
 ##  $ flox services start             <- Starts all services
-##  $ flox services status            <- Status of running services
+##  $ flox services status            <- Shows running services
 ##  $ flox activate --start-services  <- Activates & starts all
 ## ------------------------------------------------------------------
 [services]

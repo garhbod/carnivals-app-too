@@ -34,6 +34,9 @@
         "pkg-path": "flox/flox-mcp-server",
         "pkg-group": "flox-mcp-server"
       },
+      "gd": {
+        "pkg-path": "php84Extensions.gd"
+      },
       "iconv": {
         "pkg-path": "php84Extensions.iconv"
       },
@@ -737,6 +740,68 @@
       "outputs": {
         "dev": "/nix/store/jqbnfrdxaadfrfmvxfm8dm04ssilkhm9-php-filter-8.4.19-dev",
         "out": "/nix/store/4l614a4dsxj2ndgr06ibwzz48w6jaywa-php-filter-8.4.19"
+      },
+      "system": "x86_64-linux",
+      "group": "toplevel",
+      "priority": 5
+    },
+    {
+      "attr_path": "php84Extensions.gd",
+      "broken": false,
+      "derivation": "/nix/store/rn160v8daarivjldwi6gyy126ylyq6wf-php-gd-8.4.19.drv",
+      "description": "PHP upstream extension: gd",
+      "install_id": "gd",
+      "license": "PHP-3.01",
+      "locked_url": "https://github.com/flox/nixpkgs?rev=4bd9165a9165d7b5e33ae57f3eecbcb28fb231c9",
+      "name": "php-gd-8.4.19",
+      "pname": "gd",
+      "rev": "4bd9165a9165d7b5e33ae57f3eecbcb28fb231c9",
+      "rev_count": 980183,
+      "rev_date": "2026-04-14T12:31:25Z",
+      "scrape_date": "2026-04-16T06:05:55.004315Z",
+      "stabilities": [
+        "staging",
+        "unstable"
+      ],
+      "unfree": false,
+      "version": "8.4.19",
+      "outputs_to_install": [
+        "out"
+      ],
+      "outputs": {
+        "dev": "/nix/store/5pswr1inklzdadrg75pf702nlg4qgvvy-php-gd-8.4.19-dev",
+        "out": "/nix/store/y6jcn1rxs2wk8rcddvk3jh411hfq82bx-php-gd-8.4.19"
+      },
+      "system": "aarch64-darwin",
+      "group": "toplevel",
+      "priority": 5
+    },
+    {
+      "attr_path": "php84Extensions.gd",
+      "broken": false,
+      "derivation": "/nix/store/whjqhs8n5qggw46j0fbprnm1l596fjdp-php-gd-8.4.19.drv",
+      "description": "PHP upstream extension: gd",
+      "install_id": "gd",
+      "license": "PHP-3.01",
+      "locked_url": "https://github.com/flox/nixpkgs?rev=4bd9165a9165d7b5e33ae57f3eecbcb28fb231c9",
+      "name": "php-gd-8.4.19",
+      "pname": "gd",
+      "rev": "4bd9165a9165d7b5e33ae57f3eecbcb28fb231c9",
+      "rev_count": 980183,
+      "rev_date": "2026-04-14T12:31:25Z",
+      "scrape_date": "2026-04-16T07:43:38.973792Z",
+      "stabilities": [
+        "staging",
+        "unstable"
+      ],
+      "unfree": false,
+      "version": "8.4.19",
+      "outputs_to_install": [
+        "out"
+      ],
+      "outputs": {
+        "dev": "/nix/store/37pwwpynijpq2hc7x41q7v912yn6py79-php-gd-8.4.19-dev",
+        "out": "/nix/store/6g3rdjl0cprcajm6id5qdc3420ik6xrj-php-gd-8.4.19"
       },
       "system": "x86_64-linux",
       "group": "toplevel",
