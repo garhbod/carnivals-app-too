@@ -5,20 +5,22 @@ namespace App\Models;
 use App\Concerns\GeneratesUniqueTenantSlugs;
 use App\Enums\TenantRole;
 use Database\Factories\TenantFactory;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Facades\DB;
+use Spatie\Activitylog\Models\Concerns\LogsActivity;
+use Spatie\Activitylog\Support\LogOptions;
 use Stancl\Tenancy\Database\Models\Tenant as StanclTenant;
 
 #[Fillable(['name', 'slug', 'is_personal'])]
 class Tenant extends StanclTenant
 {
     /** @use HasFactory<TenantFactory> */
-    use GeneratesUniqueTenantSlugs, HasFactory, SoftDeletes;
+    use GeneratesUniqueTenantSlugs, HasFactory, LogsActivity, SoftDeletes;
 
     protected $table = 'tenants';
 
@@ -106,6 +108,14 @@ class Tenant extends StanclTenant
     public function invitations(): HasMany
     {
         return $this->hasMany(TenantInvitation::class);
+    }
+
+    public static function getActivitylogOptions(): LogOptions
+    {
+        return LogOptions::defaults()
+            ->useLogName('tenants')
+            ->logOnly(['name', 'slug', 'is_personal'])
+            ->logOnlyDirty();
     }
 
     protected function casts(): array

@@ -9,12 +9,23 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Str;
+use Spatie\Activitylog\Models\Concerns\LogsActivity;
+use Spatie\Activitylog\Support\LogOptions;
 
 #[Fillable(['tenant_id', 'email', 'intended_role', 'invited_by', 'expires_at', 'accepted_at'])]
 class TenantInvitation extends Model
 {
     /** @use HasFactory<TenantInvitationFactory> */
-    use HasFactory;
+    use HasFactory, LogsActivity;
+
+    public static function getActivitylogOptions(): LogOptions
+    {
+        return LogOptions::defaults()
+            ->useLogName('invitations')
+            ->logFillable()
+            ->logOnlyDirty()
+            ->logExcept(['code']);
+    }
 
     protected static function boot(): void
     {
